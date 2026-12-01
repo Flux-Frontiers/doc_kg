@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/Flux-Frontiers/doc_kg/main/assets/dockg_banner.png" alt="DocKG logo" width="720"/>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Flux-Frontiers/doc_kg/main/assets/dockg_banner.png">
+    <img src="https://raw.githubusercontent.com/Flux-Frontiers/doc_kg/main/assets/dockg_banner_paper.png" alt="DocKG logo" width="720"/>
+  </picture>
 </p>
 
 [![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue.svg)](https://www.python.org/)
