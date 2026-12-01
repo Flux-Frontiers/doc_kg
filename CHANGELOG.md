@@ -38,6 +38,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **README images show on PyPI.** The README's images used repository-relative
   paths, which PyPI cannot resolve, so its project page showed broken images.
   They now use absolute `raw.githubusercontent.com` URLs pinned to `main`.
+- **The hook test no longer touches the repo it runs in.** A commit from a
+  linked worktree runs its hooks with `GIT_DIR` set, so the test's `git init`
+  re-initialized the real repository and set `core.bare = true`. The test now
+  clears git's environment first.
 
 ## [0.30.0] - 2026-11-04
 
