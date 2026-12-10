@@ -1,44 +1,48 @@
-# Release Notes -- v0.30.0
+# Release Notes -- v0.31.0
 
-> Released: 2026-11-04
+> Released: 2026-12-10
 
-A chunk's text is now the stretch of the source it covers, blank lines and
-line breaks included. Before, the chunkers rebuilt each chunk by joining its
-sentences with single spaces, so every paragraph break between two sentences
-disappeared. Plays showed it worst: a speaker's name ran into the line before
-it ("battlements. DUNCAN. O valiant cousin!"). Where chunks split has not
-changed, so a rebuilt store has the same chunks under the same ids.
+DocKG 0.31.0 keeps the kg_utils contract, so kg-rag can serve a document
+corpus through its generic adapter, and it fixes path-scoped queries, which
+have raised an error since 0.29.0. Every contract change is an addition: the
+keys and scores a caller reads today are unchanged.
 
 ## What changed
 
-**Chunk text keeps the source's whitespace.** Each chunk carries
-`text[char_start:char_end]` from its document. The chunkers still measure
-sizes on the joined sentences, so boundaries do not depend on whitespace:
-across the 265 books and 13,286 diary entries of the GutenbergKG corpus,
-every document gives the same number of chunks with the same words as
-before, and 147,067 chunks get their whitespace back. Embeddings are
-unaffected, since the tokenizer ignores whitespace. `VerseChunker` is
-unchanged; it collapses whitespace on purpose.
+**A query scoped to a path prefix runs again.** Since 0.29.0, `query()` and
+`pack()` with `source_path_prefixes` raised
+`sqlite3.OperationalError: no such function: starts_with`, because the vector
+prefilter still called a LanceDB function after sqlite-vec became the only
+store. The prefilter now compares the leading characters of `file_path`.
+kg-rag skips a KG that raises, so a path-scoped federated query returned
+nothing from document and Gutenberg corpora during that time. Scoping by
+`node_kinds` alone was never affected.
 
-**Chunk offsets are right when a sentence repeats.** A chunk's start was
-taken from the first copy of its first sentence after the previous chunk.
-A play repeats short sentences such as "MACBETH." within that reach, so
-`char_start` and `char_end` could point at the wrong text. The span is now
-the first one that holds the chunk's sentences in order. In the GutenbergKG
-corpus this moves `char_start` forward on 3,443 of 396,615 book chunks, each
-of which was misplaced before.
+**Result nodes carry the contract's keys.** Each node has
+`relevance.semantic` (the same value as `relevance.score`), `module_path`
+(its `file_path`) and `docstring` (the first 200 characters of its text).
+Each `pack()` node that has text carries its excerpt as `snippet`, with no
+line span. The JSON form and the MCP `query` tool gain only
+`relevance.semantic`.
+
+**`min_score` and `analyze()`.** `query()` and `pack()` take `min_score`,
+which drops nodes whose `relevance.semantic` is below it.
+`DocKG.analyze()` returns the corpus analysis as Markdown and writes no
+file.
+
+**A new logo.** The mark is redrawn in Art Techno: a page that holds its own
+graph, with the tagline DOCUMENTS AS A GRAPH. The README's images now use
+absolute URLs, so they show on PyPI.
+
+**Dependencies.** DocKG requires kgmodule-utils 0.35.0. The lock carries
+filelock 4.4.2, which closes 30 security alerts, and sentence-transformers
+5.7.0, because kgmodule-utils caps it below 6.
 
 ## Upgrading
 
-Rebuild a corpus to get the new text: `dockg build`. Index-based ids
-(`chunk:<file>:NNNN`) and chunk counts stay the same, so references to
-chunks keep resolving. Two things do change:
-
-- Ids from the multipass pipeline's `make_chunk_id` hash the chunk text, so
-  they change for every chunk whose whitespace is restored.
-- An incremental embed (`only_missing=True`) skips ids that already have a
-  vector, so the vector store's `text` column keeps the old joined text. The
-  vectors are the same; embed in full if you read text from the vector store.
+No rebuild is needed; stores built by 0.30.0 are read as they are. If you
+worked around the path-prefix error by filtering results yourself, you can
+pass `source_path_prefixes` again.
 
 ---
 
