@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **DocKG keeps the kg_utils contract**, so kgrag can serve it through its
+  generic adapter. Every change is an addition; the keys and scores a caller
+  reads today are unchanged.
+  - Result nodes carry `relevance.semantic` (the same value as
+    `relevance.score`), `module_path` (the node's `file_path`) and `docstring`
+    (the first 200 characters of its text).
+  - `query()` and `pack()` take `min_score`, which drops nodes whose
+    `relevance.semantic` is below it.
+  - `pack()` gives each node that has text a `snippet`: its excerpt, trimmed
+    as the Markdown pack shows it, with `start` and `end` None, because a
+    chunk has no line span. `pack()` also takes `context`, which the
+    contract passes and which changes nothing here. Excerpts and the
+    Markdown pack are unchanged.
+  - `DocKG.analyze()` returns the corpus analysis as Markdown and writes
+    nothing.
+  - `to_dict()` and `to_json()` leave out `module_path`, `docstring` and
+    `snippet`, which repeat `file_path`, `text` and `excerpt`, so the JSON
+    form and the MCP `query` tool gain only `relevance.semantic`.
+
 ### Changed
 
 - **The logo is redrawn in Art Techno.** The brain is replaced by a page that
@@ -23,6 +44,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The line under the name is a tagline.** The mark and banner read
   "DOCUMENTS AS A GRAPH" instead of the organization and repository name.
+- **Requires kgmodule-utils 0.35.0**, the release with the contract checks
+  and `embedder=` on `KGModule`. The lock moves filelock from 4.2.4 to
+  4.4.2, which closes 30 security alerts, and sentence-transformers from
+  6.2.0 back to 5.7.0, because kgmodule-utils caps it below 6.
 
 ### Removed
 
@@ -31,6 +56,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A query scoped to a path prefix runs again.** Since 0.29.0,
+  `query()` and `pack()` with `source_path_prefixes` raised
+  `sqlite3.OperationalError: no such function: starts_with`: the vector
+  prefilter still used a LanceDB function after sqlite-vec became the only
+  store. It now compares the leading characters of `file_path`, which also
+  keeps `%` and `_` in a prefix literal. Scoping by `node_kinds` alone was
+  not affected.
 - **The pdoc and wiki logos are written.** `scripts/build_logo.py` also
   writes `src/logo.png`, which the pdoc task passes as `--logo`, and
   `assets/logo-md-256x256.png`, which `scripts/generate_wiki.py` reads. Both

@@ -10,7 +10,7 @@
 
 ## Image Generation Prompt (text-to-image / illustration brief)
 
-> A clean, high-contrast technical flow diagram on a dark navy background, oriented top to bottom. At the top center, a rounded input box containing a quoted natural-language query string ("what did Pepys say about the great fire?") with a small magnifying-glass icon. The query splits into two parallel vertical channel columns connected by downward arrows. The left column, labeled "Dense Channel," shows three stacked boxes: "Embed query — bge-small-en-v1.5 (384-d)," "sqlite-vec ANN search — cosine, oversample k×3," and a small gate icon labeled "scope prefilter: starts_with(file_path)." The right column, labeled "Lexical Channel," shows three stacked boxes: "Tokenize — _fts_terms (bare alphanumerics)," "SQLite FTS5 BM25 — exact phrase first, OR-of-terms fallback," and a matching gate icon labeled "scope pushdown: parameterised SQL." Both gate icons are rendered as identical funnel-shaped valves to emphasize symmetric filtering. Between the two columns, a shared horizontal strip labeled "content-type filter" with crossed-out file icons marked "front_matter" and "reference.md." The two channels converge into a central mixing funnel labeled "Reciprocal Rank Fusion — score += 1/(60 + rank)," emitting a row of eight seed circles. Two of the seed circles are visually distinct (teal ring) and carry a split badge showing two numbers: "self_dist ≈ best dense + ε" on the upper half and "neighbour dist = 0.45" on the lower half, with a tiny caption "lexical-only seeds carry two distances." The seed row flows downward into a force-directed graph web labeled "Graph Expansion — hop 1, batched SQL," with nodes connected by thin labeled edges (CONTAINS, NEXT, SIMILAR_TO, HAS_TOPIC, MENTIONS_ENTITY) and provenance arrows showing each expanded node inheriting the distance of the seed that reached it. Below the web, a vertical ranking ladder labeled "Rank — base_dist → hop → boosts → kind," with chunk nodes sorted top to bottom and small "+boost" chips on short chunks. Beneath the ladder, two final gate icons in sequence: "scope guard — _node_in_scope()" and "content filter — drop front_matter/reference," followed by a cutoff bar labeled "max_nodes = 15." At the bottom, an output panel split in two: left half a JSON card labeled "QueryResult — nodes + edges + relevance{score, dist, hop}," right half a document stack labeled "TextPack — ranked excerpts for LLM context." In the lower-right corner, a small inset benchmark panel with two bars: "exact-phrase recall@15: 0.37 → 0.67 (hybrid)" in green and "labeled gold set: −1 pp" in muted gray. Color coding: dense channel and embeddings in amber, lexical channel and FTS5 in teal, fusion and ranking in violet, guards and filters in red-orange, output layer in green. Style: flat design, sans-serif labels, IBM Plex Mono for code names, minimal drop shadows, thin white connector arrows.
+> A clean, high-contrast technical flow diagram on a dark navy background, oriented top to bottom. At the top center, a rounded input box containing a quoted natural-language query string ("what did Pepys say about the great fire?") with a small magnifying-glass icon. The query splits into two parallel vertical channel columns connected by downward arrows. The left column, labeled "Dense Channel," shows three stacked boxes: "Embed query — bge-small-en-v1.5 (384-d)," "sqlite-vec ANN search — cosine, oversample k×3," and a small gate icon labeled "scope prefilter: file_path prefix." The right column, labeled "Lexical Channel," shows three stacked boxes: "Tokenize — _fts_terms (bare alphanumerics)," "SQLite FTS5 BM25 — exact phrase first, OR-of-terms fallback," and a matching gate icon labeled "scope pushdown: parameterised SQL." Both gate icons are rendered as identical funnel-shaped valves to emphasize symmetric filtering. Between the two columns, a shared horizontal strip labeled "content-type filter" with crossed-out file icons marked "front_matter" and "reference.md." The two channels converge into a central mixing funnel labeled "Reciprocal Rank Fusion — score += 1/(60 + rank)," emitting a row of eight seed circles. Two of the seed circles are visually distinct (teal ring) and carry a split badge showing two numbers: "self_dist ≈ best dense + ε" on the upper half and "neighbour dist = 0.45" on the lower half, with a tiny caption "lexical-only seeds carry two distances." The seed row flows downward into a force-directed graph web labeled "Graph Expansion — hop 1, batched SQL," with nodes connected by thin labeled edges (CONTAINS, NEXT, SIMILAR_TO, HAS_TOPIC, MENTIONS_ENTITY) and provenance arrows showing each expanded node inheriting the distance of the seed that reached it. Below the web, a vertical ranking ladder labeled "Rank — base_dist → hop → boosts → kind," with chunk nodes sorted top to bottom and small "+boost" chips on short chunks. Beneath the ladder, two final gate icons in sequence: "scope guard — _node_in_scope()" and "content filter — drop front_matter/reference," followed by a cutoff bar labeled "max_nodes = 15." At the bottom, an output panel split in two: left half a JSON card labeled "QueryResult — nodes + edges + relevance{score, dist, hop}," right half a document stack labeled "TextPack — ranked excerpts for LLM context." In the lower-right corner, a small inset benchmark panel with two bars: "exact-phrase recall@15: 0.37 → 0.67 (hybrid)" in green and "labeled gold set: −1 pp" in muted gray. Color coding: dense channel and embeddings in amber, lexical channel and FTS5 in teal, fusion and ranking in violet, guards and filters in red-orange, output layer in green. Style: flat design, sans-serif labels, IBM Plex Mono for code names, minimal drop shadows, thin white connector arrows.
 
 ---
 
@@ -26,6 +26,7 @@
 | `max_nodes` | Result cutoff and metric horizon (default 15–25) |
 | `source_path_prefixes` | Optional scope: restrict to a corpus subtree (e.g. one genre) |
 | `node_kinds` | Optional scope: restrict to node kinds (e.g. `chunk`, `section`) |
+| `min_score` | Optional floor: drop nodes whose `relevance.semantic` is below it (default 0.0 keeps all) |
 
 Entry points: `DocKG.query()` (nodes + edges) and `DocKG.pack()` (text excerpts). Both seed
 via the same `_fused_seeds()` path.
@@ -38,7 +39,7 @@ via the same `_fused_seeds()` path.
 
 1. Embed the query with `BAAI/bge-small-en-v1.5` (384-d, L2-normalised)
 2. sqlite-vec ANN search, cosine metric, oversampled to `k × 3` to survive downstream filtering
-3. **Scope pushdown:** optional `starts_with(file_path, …)` / `kind IN (…)` prefilter
+3. **Scope pushdown:** optional `substr(file_path, 1, n) = prefix` / `kind IN (…)` prefilter
    (`_vector_where()`) applied *inside*
    the vector search, so the seed budget is spent entirely on in-scope nodes —
    wildcard-free, literal-prefix semantics
@@ -107,6 +108,7 @@ Applied in ranked order until `max_nodes` results are kept:
 | Guard | Effect |
 |-------|--------|
 | Content filter | `front_matter` / `reference` nodes excluded from results (still traversable in the graph) |
+| Score floor (`min_score`) | Drops nodes whose `relevance.semantic` is below `min_score` |
 | Scope guard (`_node_in_scope`) | Drops any node that graph expansion pulled out of the requested subtree/kinds via edges — literal `startswith`, mirroring both pushdown channels |
 | Pack dedup (`pack()` only) | Document/section nodes suppressed when their file's chunks are already present |
 
@@ -116,8 +118,8 @@ Applied in ranked order until `max_nodes` results are kept:
 
 | Artifact | Contents |
 |----------|----------|
-| `QueryResult` | Ranked node dicts (each with `relevance = {score, dist, hop, semantic_boost}`) + edges within the returned set |
-| `TextPack` | Same ranking, with per-node text excerpts (`max_chars` cap) rendered as a Markdown context pack for LLM ingestion |
+| `QueryResult` | Ranked node dicts (each with `relevance = {score, semantic, dist, hop, semantic_boost}`) + edges within the returned set. `semantic` is the same value as `score`, under the name the kg_utils contract reads. Each node also carries `module_path` (its `file_path`) and `docstring` (the first 200 characters of its text); `to_dict()` and `to_json()` leave those two out |
+| `TextPack` | Same ranking, with per-node text excerpts (`max_chars` cap) rendered as a Markdown context pack for LLM ingestion. Each node that has text also carries `snippet = {path, text, start, end}`: the excerpt, trimmed, with `start` and `end` None because a chunk has no line span. `pack()` takes `context` for the kg_utils contract; it changes nothing |
 
 ---
 
@@ -145,7 +147,7 @@ itself (flat 0.45: hybrid *lost* to dense on phrases, 0.32 vs 0.37).
    DENSE CHANNEL (sqlite-vec)                     LEXICAL CHANNEL (FTS5)
    embed: bge-small (384-d)                       tokenize: _fts_terms
    ANN cosine, oversample k×3                     BM25: phrase → OR fallback
-   scope: starts_with prefilter                   scope: parameterised SQL
+   scope: path-prefix prefilter                   scope: parameterised SQL
               │                                               │
               └──────── drop front_matter / reference ────────┘
                                       │
@@ -163,7 +165,7 @@ itself (flat 0.45: hybrid *lost* to dense on phrases, 0.32 vs 0.37).
                      RANK  base_dist → hop → boosts → kind
                                       │
                                       ▼
-                     GUARDS  content filter → _node_in_scope → max_nodes
+                     GUARDS  content filter → min_score → _node_in_scope → max_nodes
                                       │
                        ┌──────────────┴──────────────┐
                        ▼                             ▼

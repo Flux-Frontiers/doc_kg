@@ -93,7 +93,7 @@ dependencies = [
     # whose wheel ships the pymupdf4llm module.
     # 0.29.0 is the floor now: the MCP server is kg_utils.mcp's ([mcp] brings
     # mcp itself), DocKG.stats() is the fleet stats shape, and LanceDB is gone.
-    "kgmodule-utils[semantic,pdf,mcp]>=0.29.0",
+    "kgmodule-utils[semantic,pdf,mcp]>=0.35.0",
 ]
 
 [project.optional-dependencies]

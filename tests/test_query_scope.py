@@ -1,6 +1,6 @@
 """Tests for query-time scope pushdown (source_path / node-kind filtering).
 
-Covers the SQL/Lance filter builders, the lexical-search pushdown, and the
+Covers the SQL filter builders, the lexical-search pushdown, and the
 post-expansion scope guard helpers added to support genre-restricted queries.
 """
 
@@ -47,13 +47,13 @@ class TestNodeFilterSql:
 # ---------------------------------------------------------------------------
 
 
-class TestLanceWhere:
+class TestVectorWhere:
     def test_empty_returns_none(self):
         assert _vector_where(None, None) is None
 
     def test_prefixes(self):
         where = _vector_where(("sci-fi/",), None)
-        assert where == "(starts_with(file_path, 'sci-fi/'))"
+        assert where == "(substr(file_path, 1, 7) = 'sci-fi/')"
 
     def test_kinds(self):
         where = _vector_where(None, ("chunk", "section"))
@@ -61,18 +61,18 @@ class TestLanceWhere:
 
     def test_combined(self):
         where = _vector_where(("a/",), ("chunk",))
-        assert where == "(starts_with(file_path, 'a/')) AND kind IN ('chunk')"
+        assert where == "(substr(file_path, 1, 2) = 'a/') AND kind IN ('chunk')"
 
     def test_single_quotes_escaped(self):
         where = _vector_where(("o'brien/",), None)
         assert "o''brien/" in where
 
     def test_underscore_matches_literally(self):
-        # starts_with takes a plain string, so SQL LIKE wildcards (%/_) in a
-        # prefix need no escaping and cannot over-match (e.g. 'doc_kg' must
-        # not match 'docXkg').
+        # An equality on the leading characters, so SQL LIKE wildcards (%/_)
+        # in a prefix need no escaping and cannot over-match (e.g. 'doc_kg'
+        # must not match 'docXkg').
         where = _vector_where(("doc_kg/",), None)
-        assert where == "(starts_with(file_path, 'doc_kg/'))"
+        assert where == "(substr(file_path, 1, 7) = 'doc_kg/')"
         assert "LIKE" not in where
 
 
@@ -187,3 +187,51 @@ class TestSearchLexicalPushdown:
         )
         assert ids == ["chunk:sci-fi/dune.md:0"]
         store.close()
+
+
+# ---------------------------------------------------------------------------
+# A scoped query end to end, on a real build (sqlite-vec is the only backend)
+# ---------------------------------------------------------------------------
+
+
+class _KeywordEmbedder:
+    """One dimension per keyword, plus a constant so no vector is zero."""
+
+    _words = ("whale", "rocket")
+    dim = len(_words) + 1
+    model_name = "keyword-test"
+
+    def embed_texts(self, texts, encode_batch_size: int = 128):
+        return [[float(w in t.lower()) for w in self._words] + [0.01] for t in texts]
+
+    def embed_query(self, query: str):
+        return self.embed_texts([query])[0]
+
+
+def test_a_path_prefix_scope_runs_on_the_vector_store(tmp_path, monkeypatch):
+    from doc_kg import DocKG
+
+    monkeypatch.setattr("doc_kg.kg.make_embedder", lambda *_a, **_k: _KeywordEmbedder())
+    text = "".join(f"Line {i} of this page mentions the whale once.\n" for i in range(12))
+    # 'sea_x' differs from 'seaXx' only where a LIKE wildcard would match.
+    for folder in ("sea_x", "seaXx", "sky"):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "page.md").write_text(f"# Page\n\n{text}", encoding="utf-8")
+    kg = DocKG(
+        tmp_path,
+        chunk_strategy="fixed",
+        enable_topics=False,
+        enable_entities=False,
+        enable_keywords=False,
+    )
+    kg.build(wipe=True, discover_similar=False)
+    try:
+        everywhere = {n["file_path"] for n in kg.query("whale", k=8).nodes}
+        assert {"sea_x/page.md", "seaXx/page.md", "sky/page.md"} <= everywhere
+        for call in (kg.query, kg.pack):
+            scoped = {
+                n["file_path"] for n in call("whale", k=8, source_path_prefixes=("sea_x/",)).nodes
+            }
+            assert scoped == {"sea_x/page.md"}
+    finally:
+        kg.close()
