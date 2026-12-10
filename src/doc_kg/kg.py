@@ -25,7 +25,6 @@ from importlib.metadata import version as _pkg_version
 from pathlib import Path
 from typing import Any
 
-from kg_utils.contract import snippet_from_offsets
 from kg_utils.stats import kg_stats, stats_from_store
 from kg_utils.validation import (
     MAX_HOP,
@@ -1230,8 +1229,8 @@ class DocKG:
         :param traced: When ``True``, attach a provenance path (seed → … → node,
             with a quoted source line per hop) to each returned node.  The paths
             ride on the edges already fetched for expansion — no extra queries.
-        :param context: Extra source lines either side of each ``snippet``
-            that has a line span. The excerpts are not affected.
+        :param context: Accepted for the kg_utils contract. A snippet here is
+            the excerpt and has no line span, so this changes nothing.
         :param min_score: Drop nodes whose ``relevance.semantic`` is below this.
         :return: :class:`TextPack`.
         """
@@ -1307,7 +1306,6 @@ class DocKG:
         edges = self.store.edges_within(kept_ids)
 
         # Attach text excerpts
-        sources: dict[str, str | None] = {}
         for n in kept:
             raw_text = n.get("text") or ""
             if raw_text and len(raw_text) > max_chars:
@@ -1315,7 +1313,13 @@ class DocKG:
             elif raw_text:
                 n["excerpt"] = raw_text
             if raw_text:
-                n["snippet"] = self._snippet(n, context, sources)
+                # The kg_utils contract's snippet: the excerpt, with no line span.
+                n["snippet"] = {
+                    "path": n.get("file_path") or "",
+                    "text": n["excerpt"],
+                    "start": None,
+                    "end": None,
+                }
 
         # Provenance paths (before stripping internal keys, using the full
         # expanded subgraph so paths can traverse un-returned intermediate nodes).
@@ -1340,36 +1344,6 @@ class DocKG:
             edges=edges,
             paths=paths,
         )
-
-    def _snippet(self, n: dict, context: int, sources: dict[str, str | None]) -> dict[str, Any]:
-        """Build a node's contract snippet (:mod:`kg_utils.contract`).
-
-        A line span is given only when the node's stored character span still
-        holds its text in the source file. A truncated excerpt, a file that
-        has changed since the build, or a node with no span gets the excerpt
-        with no lines.
-
-        :param n: A node with ``text`` and ``excerpt``.
-        :param context: Extra lines either side of a line span.
-        :param sources: Source texts read so far in this pack, by ``file_path``;
-            ``None`` marks a file that could not be read.
-        :return: ``{"path", "text", "start", "end"}``.
-        """
-        path = n.get("file_path") or ""
-        plain = {"path": path, "text": n["excerpt"], "start": None, "end": None}
-        start, end = n.get("char_start"), n.get("char_end")
-        if not path or start is None or end is None or n["excerpt"] != n["text"]:
-            return plain
-        if path not in sources:
-            try:
-                sources[path] = (self.corpus_root / path).read_text(encoding="utf-8")
-            except (OSError, UnicodeDecodeError):
-                sources[path] = None
-        source = sources[path]
-        # Some chunkers collapse whitespace, so compare that way.
-        if source is None or source[start:end].split() != n["text"].split():
-            return plain
-        return dict(snippet_from_offsets(path, source, start, end, context))
 
     # ------------------------------------------------------------------
     # Convenience

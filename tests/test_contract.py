@@ -78,25 +78,17 @@ def test_query_keeps_score_and_adds_semantic(kg):
     assert packed and all(n["relevance"]["semantic"] >= max(scores) for n in packed)
 
 
-def test_pack_snippet_has_the_lines_the_chunk_spans(kg, tmp_path):
-    chunk = next(n for n in kg.pack("whale", k=3, context=0).nodes if n["kind"] == "chunk")
-    snippet = chunk["snippet"]
-    source = (tmp_path / snippet["path"]).read_text(encoding="utf-8").splitlines()
-    assert snippet["text"] == "\n".join(source[snippet["start"] - 1 : snippet["end"]])
-    assert chunk["text"].split()[0] in snippet["text"]
-    # The excerpt is what doc-kg's own renderers read; it is unchanged.
-    assert chunk["excerpt"] == chunk["text"]
-
-
-def test_pack_snippet_drops_lines_when_the_file_changed(kg, tmp_path):
-    (tmp_path / "whales.md").write_text("# Whales\n\nRewritten.\n", encoding="utf-8")
-    (tmp_path / "songs.md").unlink()
-    for q, path in (("whale", "whales.md"), ("song", "songs.md")):
-        snippets = [n for n in kg.pack(q, k=3).nodes if n.get("file_path") == path]
-        assert snippets
-        for n in snippets:
-            assert n["snippet"]["start"] is None and n["snippet"]["end"] is None
-            assert n["snippet"]["text"] == n["excerpt"]
+def test_pack_snippet_is_the_excerpt_with_no_lines(kg):
+    narrow = kg.pack("whale", k=3, context=0).nodes
+    wide = kg.pack("whale", k=3, context=5).nodes
+    assert [n["snippet"] for n in narrow] == [n["snippet"] for n in wide]
+    chunk = next(n for n in narrow if n["kind"] == "chunk")
+    assert chunk["snippet"] == {
+        "path": chunk["file_path"],
+        "text": chunk["excerpt"],
+        "start": None,
+        "end": None,
+    }
 
 
 def test_analyze_reports_markdown_and_writes_nothing(kg, tmp_path):

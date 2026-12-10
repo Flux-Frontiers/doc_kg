@@ -17,13 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     (the first 200 characters of its text).
   - `query()` and `pack()` take `min_score`, which drops nodes whose
     `relevance.semantic` is below it.
-  - `pack()` takes `context` and gives each node that has text a `snippet`.
-    When the node's stored character span still holds its text in the source
-    file, the snippet is the lines the span covers, widened by `context` lines
-    each way, with 1-based `start` and `end`. When the file has changed since
-    the build or cannot be read, or the excerpt was cut at `max_chars`, the
-    snippet is the excerpt and `start` and `end` are None. Excerpts and the
-    Markdown pack are unchanged.
+  - `pack()` gives each node that has text a `snippet`: its excerpt, with
+    `start` and `end` None, because a chunk has no line span. `pack()` also
+    takes `context`, which the contract passes and which changes nothing
+    here. Excerpts and the Markdown pack are unchanged.
   - `DocKG.analyze()` returns the corpus analysis as Markdown and writes
     nothing.
   - `to_dict()` and `to_json()` leave out `module_path`, `docstring` and
