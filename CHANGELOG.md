@@ -52,6 +52,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A query scoped to a path prefix runs again.** Since 0.29.0,
+  `query()` and `pack()` with `source_path_prefixes` raised
+  `sqlite3.OperationalError: no such function: starts_with`: the vector
+  prefilter still used a LanceDB function after sqlite-vec became the only
+  store. It now compares the leading characters of `file_path`, which also
+  keeps `%` and `_` in a prefix literal. Scoping by `node_kinds` alone was
+  not affected.
 - **The pdoc and wiki logos are written.** `scripts/build_logo.py` also
   writes `src/logo.png`, which the pdoc task passes as `--logo`, and
   `assets/logo-md-256x256.png`, which `scripts/generate_wiki.py` reads. Both

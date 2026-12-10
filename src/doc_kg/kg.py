@@ -538,19 +538,20 @@ def _vector_where(
     only interpolated values are corpus-derived ``file_path`` prefixes and
     ``kind`` names, never user free-text.
 
-    Prefixes are matched with ``starts_with()`` rather than ``LIKE`` so that
+    Prefixes are matched with ``substr()`` rather than ``LIKE`` so that
     ``%`` and ``_`` in a prefix match literally — the same semantics as the
     SQLite-side :func:`doc_kg.store._node_filter_sql` and the post-expansion
     :func:`_node_in_scope` guard.
 
-    :param file_prefixes: ``file_path`` prefixes, OR-combined as ``starts_with``.
+    :param file_prefixes: ``file_path`` prefixes, OR-combined.
     :param node_kinds: Allowed ``kind`` values, IN-combined.
     :return: SQL filter string, or ``None`` if unconstrained.
     """
     clauses: list[str] = []
     if file_prefixes:
         ors = " OR ".join(
-            f"starts_with(file_path, '{p.replace(chr(39), chr(39) * 2)}')" for p in file_prefixes
+            f"substr(file_path, 1, {len(p)}) = '{p.replace(chr(39), chr(39) * 2)}'"
+            for p in file_prefixes
         )
         clauses.append(f"({ors})")
     if node_kinds:
