@@ -78,14 +78,14 @@ def test_query_keeps_score_and_adds_semantic(kg):
     assert packed and all(n["relevance"]["semantic"] >= max(scores) for n in packed)
 
 
-def test_pack_snippet_is_the_excerpt_with_no_lines(kg):
+def test_pack_snippet_is_the_trimmed_excerpt_with_no_lines(kg):
     narrow = kg.pack("whale", k=3, context=0).nodes
     wide = kg.pack("whale", k=3, context=5).nodes
     assert [n["snippet"] for n in narrow] == [n["snippet"] for n in wide]
     chunk = next(n for n in narrow if n["kind"] == "chunk")
     assert chunk["snippet"] == {
         "path": chunk["file_path"],
-        "text": chunk["excerpt"],
+        "text": chunk["excerpt"].strip(),
         "start": None,
         "end": None,
     }

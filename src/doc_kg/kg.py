@@ -1312,11 +1312,12 @@ class DocKG:
                 n["excerpt"] = raw_text[:max_chars] + "…"
             elif raw_text:
                 n["excerpt"] = raw_text
-            if raw_text:
-                # The kg_utils contract's snippet: the excerpt, with no line span.
+            if raw_text.strip():
+                # The kg_utils contract's snippet: the excerpt as the Markdown
+                # pack shows it, trimmed, with no line span.
                 n["snippet"] = {
                     "path": n.get("file_path") or "",
-                    "text": n["excerpt"],
+                    "text": n["excerpt"].strip(),
                     "start": None,
                     "end": None,
                 }
