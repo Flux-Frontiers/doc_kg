@@ -25,6 +25,7 @@ from importlib.metadata import version as _pkg_version
 from pathlib import Path
 from typing import Any
 
+from kg_utils.contract import snippet_from_offsets
 from kg_utils.stats import kg_stats, stats_from_store
 from kg_utils.validation import (
     MAX_HOP,
@@ -102,6 +103,20 @@ class BuildStats:
         return "\n".join(lines)
 
 
+#: Node keys that repeat ``file_path``, ``text`` and ``excerpt`` for readers of
+#: the kg_utils contract. They stay on ``.nodes`` and out of the JSON form.
+_CONTRACT_ONLY_KEYS = ("module_path", "docstring", "snippet")
+
+
+def _wire_nodes(nodes: list[dict]) -> list[dict]:
+    """Return ``nodes`` as serialised, without the keys that only repeat others.
+
+    :param nodes: Result nodes.
+    :return: Copies without :data:`_CONTRACT_ONLY_KEYS`.
+    """
+    return [{k: v for k, v in n.items() if k not in _CONTRACT_ONLY_KEYS} for n in nodes]
+
+
 @dataclass
 class QueryResult:
     """Result of a hybrid query (:meth:`DocKG.query`).
@@ -114,8 +129,10 @@ class QueryResult:
     :param rels: Edge relations used for expansion.
     :param nodes: List of node dicts (sorted by rank).  Each node includes a
         ``relevance`` dict with keys ``score`` (float in [0, 1], higher =
-        more relevant), ``dist`` (raw cosine distance), ``hop`` (graph hops
-        from nearest seed), and ``semantic_boost``.
+        more relevant), ``semantic`` (the same value, under the name the
+        kg_utils contract reads), ``dist`` (raw cosine distance), ``hop``
+        (graph hops from nearest seed), and ``semantic_boost``; and the
+        contract's ``module_path`` and ``docstring``.
     :param edges: List of edge dicts within the returned node set.
     """
 
@@ -137,7 +154,7 @@ class QueryResult:
             "returned_nodes": self.returned_nodes,
             "hop": self.hop,
             "rels": self.rels,
-            "nodes": self.nodes,
+            "nodes": _wire_nodes(self.nodes),
             "edges": self.edges,
         }
 
@@ -341,7 +358,8 @@ class TextPack:
     :param hop: Hop count used.
     :param rels: Edge relations used for expansion.
     :param model: Embedding model name.
-    :param nodes: Node dicts, each optionally containing an ``excerpt`` key.
+    :param nodes: Node dicts, each optionally containing an ``excerpt`` key
+        and, with it, the kg_utils contract's ``snippet``.
     :param edges: Edge dicts within the returned node set.
     :param paths: Optional provenance map ``{node_id: [step, …]}`` populated when
         :meth:`DocKG.pack` is called with ``traced=True``.  Each step is a dict
@@ -371,7 +389,7 @@ class TextPack:
             "hop": self.hop,
             "rels": self.rels,
             "model": self.model,
-            "nodes": self.nodes,
+            "nodes": _wire_nodes(self.nodes),
             "edges": self.edges,
         }
         if self.paths is not None:
@@ -435,6 +453,8 @@ class TextPack:
 # ---------------------------------------------------------------------------
 
 _KIND_PRIORITY = {"chunk": 0, "section": 1, "document": 2}
+#: Length of the ``docstring`` summary a result node carries.
+_DOCSTRING_CHARS = 200
 
 # Weighted relation priorities for semantic ranking.
 # Intentionally favors topical/entity grounding over weak lexical co-occurrence.
@@ -1073,6 +1093,7 @@ class DocKG:
         max_nodes: int = 25,
         source_path_prefixes: tuple[str, ...] | None = None,
         node_kinds: tuple[str, ...] | None = None,
+        min_score: float = 0.0,
     ) -> QueryResult:
         """Hybrid query: semantic seeding + structural expansion.
 
@@ -1088,6 +1109,7 @@ class DocKG:
             leak out-of-scope nodes.
         :param node_kinds: When given, restrict results to these node kinds
             (e.g. ``("chunk", "section")`` to drop structural/topic nodes).
+        :param min_score: Drop nodes whose ``relevance.semantic`` is below this.
         :return: :class:`QueryResult`.
         """
         q = require_query(q)
@@ -1119,11 +1141,14 @@ class DocKG:
             short_boost = _short_chunk_boost(n)
             seed_sim = max(0.0, round(1.0 - base_dist, 4))
             n["relevance"] = {
+                "semantic": seed_sim,
                 "score": seed_sim,
                 "dist": round(base_dist, 4),
                 "hop": prov.best_hop,
                 "semantic_boost": round(semantic_boost, 4),
             }
+            n["module_path"] = n.get("file_path")
+            n["docstring"] = (n.get("text") or n.get("title") or "")[:_DOCSTRING_CHARS]
             n["_rank_key"] = (
                 base_dist,
                 prov.best_hop,
@@ -1144,6 +1169,8 @@ class DocKG:
             # Keep front_matter/reference in the graph for traversal but exclude
             # them from returned results — they are preamble/metadata, not content.
             if n.get("content_type") in _excluded_types:
+                continue
+            if n["relevance"]["semantic"] < min_score:
                 continue
             # Final scope guard: graph expansion can cross out of the requested
             # subtree/kinds via edges; drop any node that escaped the seed filter.
@@ -1185,6 +1212,8 @@ class DocKG:
         source_path_prefixes: tuple[str, ...] | None = None,
         node_kinds: tuple[str, ...] | None = None,
         traced: bool = False,
+        context: int = 5,
+        min_score: float = 0.0,
     ) -> TextPack:
         """Hybrid query + text excerpt extraction.
 
@@ -1201,6 +1230,9 @@ class DocKG:
         :param traced: When ``True``, attach a provenance path (seed → … → node,
             with a quoted source line per hop) to each returned node.  The paths
             ride on the edges already fetched for expansion — no extra queries.
+        :param context: Extra source lines either side of each ``snippet``
+            that has a line span. The excerpts are not affected.
+        :param min_score: Drop nodes whose ``relevance.semantic`` is below this.
         :return: :class:`TextPack`.
         """
         q = require_query(q)
@@ -1229,11 +1261,14 @@ class DocKG:
             semantic_boost = _semantic_rank_boost(nid, all_edges)
             seed_sim = max(0.0, round(1.0 - base_dist, 4))
             n["relevance"] = {
+                "semantic": seed_sim,
                 "score": seed_sim,
                 "dist": round(base_dist, 4),
                 "hop": prov.best_hop,
                 "semantic_boost": round(semantic_boost, 4),
             }
+            n["module_path"] = n.get("file_path")
+            n["docstring"] = (n.get("text") or n.get("title") or "")[:_DOCSTRING_CHARS]
             n["_rank_key"] = (
                 base_dist,
                 prov.best_hop,
@@ -1259,6 +1294,8 @@ class DocKG:
             # Final scope guard: drop nodes that expansion pulled out of scope.
             if not _node_in_scope(n, source_path_prefixes, node_kinds):
                 continue
+            if n["relevance"]["semantic"] < min_score:
+                continue
             if (
                 n["kind"] in ("document", "section")
                 and n.get("file_path") in seen_files_with_chunks
@@ -1270,12 +1307,15 @@ class DocKG:
         edges = self.store.edges_within(kept_ids)
 
         # Attach text excerpts
+        sources: dict[str, str | None] = {}
         for n in kept:
             raw_text = n.get("text") or ""
             if raw_text and len(raw_text) > max_chars:
                 n["excerpt"] = raw_text[:max_chars] + "…"
             elif raw_text:
                 n["excerpt"] = raw_text
+            if raw_text:
+                n["snippet"] = self._snippet(n, context, sources)
 
         # Provenance paths (before stripping internal keys, using the full
         # expanded subgraph so paths can traverse un-returned intermediate nodes).
@@ -1301,9 +1341,103 @@ class DocKG:
             paths=paths,
         )
 
+    def _snippet(self, n: dict, context: int, sources: dict[str, str | None]) -> dict[str, Any]:
+        """Build a node's contract snippet (:mod:`kg_utils.contract`).
+
+        A line span is given only when the node's stored character span still
+        holds its text in the source file. A truncated excerpt, a file that
+        has changed since the build, or a node with no span gets the excerpt
+        with no lines.
+
+        :param n: A node with ``text`` and ``excerpt``.
+        :param context: Extra lines either side of a line span.
+        :param sources: Source texts read so far in this pack, by ``file_path``;
+            ``None`` marks a file that could not be read.
+        :return: ``{"path", "text", "start", "end"}``.
+        """
+        path = n.get("file_path") or ""
+        plain = {"path": path, "text": n["excerpt"], "start": None, "end": None}
+        start, end = n.get("char_start"), n.get("char_end")
+        if not path or start is None or end is None or n["excerpt"] != n["text"]:
+            return plain
+        if path not in sources:
+            try:
+                sources[path] = (self.corpus_root / path).read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                sources[path] = None
+        source = sources[path]
+        # Some chunkers collapse whitespace, so compare that way.
+        if source is None or source[start:end].split() != n["text"].split():
+            return plain
+        return dict(snippet_from_offsets(path, source, start, end, context))
+
     # ------------------------------------------------------------------
     # Convenience
     # ------------------------------------------------------------------
+
+    def analyze(self) -> str:
+        """Run the corpus analysis and report it as Markdown.
+
+        Wraps :class:`~doc_kg.dockg_thorough_analysis.DocKGAnalyzer`: baseline
+        counts, semantic coverage, the largest documents, hot chunks, issues
+        and strengths. Writes nothing.
+
+        :return: The Markdown report.
+        """
+        from rich.console import Console  # noqa: PLC0415
+
+        from doc_kg.dockg_thorough_analysis import DocKGAnalyzer  # noqa: PLC0415
+
+        result = DocKGAnalyzer(self, console=Console(quiet=True)).run_analysis()
+        stats = result.get("stats", {})
+        cov = result.get("semantic_coverage", {})
+        lines: list[str] = [
+            "# DocKG Analysis Report",
+            "",
+            f"**corpus:** `{self.corpus_root}`",
+            "",
+            "## Baseline",
+            "",
+            f"- Total nodes: **{stats.get('total_nodes', 'n/a')}**",
+            f"- Total edges: **{stats.get('total_edges', 'n/a')}**",
+            "",
+            "## Semantic Coverage",
+            "",
+            f"- Topic coverage:   **{cov.get('topic_coverage', 0.0):.1%}**",
+            f"- Entity coverage:  **{cov.get('entity_coverage', 0.0):.1%}**",
+            f"- Keyword coverage: **{cov.get('keyword_coverage', 0.0):.1%}**",
+            "",
+            "## Top Documents by Chunk Count",
+            "",
+            "| File | Chunks | Sections | References | Semantic Links |",
+            "|---|---:|---:|---:|---:|",
+        ]
+        for m in result.get("document_metrics", [])[:15]:
+            lines.append(
+                f"| `{m['file_path']}` | {m['chunks']} | {m['sections']}"
+                f" | {m['refs_out']} | {m['semantic_links']} |"
+            )
+        lines.append("")
+        hot = result.get("hot_chunks", [])
+        if hot:
+            lines += [
+                "## Hot Chunks",
+                "",
+                "| Chunk ID | File | Semantic Links | References |",
+                "|---|---|---:|---:|",
+            ]
+            for c in hot:
+                lines.append(
+                    f"| `{c['id']}` | `{c['file_path']}`"
+                    f" | {c['semantic_links']} | {c['references']} |"
+                )
+            lines.append("")
+        for heading, key in (("Issues", "issues"), ("Strengths", "strengths")):
+            if result.get(key):
+                lines += [f"## {heading}", ""]
+                lines += [f"- {item}" for item in result[key]]
+                lines.append("")
+        return "\n".join(lines)
 
     def stats(self) -> dict[str, Any]:
         """Return live statistics in the fleet shape (:mod:`kg_utils.stats`).

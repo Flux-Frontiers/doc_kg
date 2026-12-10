@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **DocKG keeps the kg_utils contract**, so kgrag can serve it through its
+  generic adapter. Every change is an addition; the keys and scores a caller
+  reads today are unchanged.
+  - Result nodes carry `relevance.semantic` (the same value as
+    `relevance.score`), `module_path` (the node's `file_path`) and `docstring`
+    (the first 200 characters of its text).
+  - `query()` and `pack()` take `min_score`, which drops nodes whose
+    `relevance.semantic` is below it.
+  - `pack()` takes `context` and gives each node that has text a `snippet`.
+    When the node's stored character span still holds its text in the source
+    file, the snippet is the lines the span covers, widened by `context` lines
+    each way, with 1-based `start` and `end`. When the file has changed since
+    the build or cannot be read, or the excerpt was cut at `max_chars`, the
+    snippet is the excerpt and `start` and `end` are None. Excerpts and the
+    Markdown pack are unchanged.
+  - `DocKG.analyze()` returns the corpus analysis as Markdown and writes
+    nothing.
+  - `to_dict()` and `to_json()` leave out `module_path`, `docstring` and
+    `snippet`, which repeat `file_path`, `text` and `excerpt`, so the JSON
+    form and the MCP `query` tool gain only `relevance.semantic`.
+
 ### Changed
 
 - **The logo is redrawn in Art Techno.** The brain is replaced by a page that
