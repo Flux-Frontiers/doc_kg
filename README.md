@@ -99,6 +99,22 @@ A **deduplication pass** then suppresses coarser nodes (document, section) from 
 
 A **short-chunk boost** surfaces factual asides and single-sentence callouts that would otherwise be buried by longer, topically mixed passages. Micro-fragments below 50 characters are excluded from boosting and from the index entirely.
 
+From Python, `DocKG.query()` and `DocKG.pack()` run the same search, and `DocKG.analyze()` returns the corpus analysis as Markdown:
+
+```python
+from doc_kg import DocKG
+
+kg = DocKG(".")
+result = kg.query("how are snapshots compared", k=8, min_score=0.6)
+for node in result.nodes:
+    print(f"{node['relevance']['semantic']:.3f}  {node['id']}")
+
+pack = kg.pack("how are snapshots compared", k=4, min_score=0.6)
+print(kg.analyze())
+```
+
+Each node carries `relevance`; `relevance.semantic` is the similarity of the seed the node came from, the same value as `relevance.score`. `min_score` drops nodes below it. Each `pack()` node that has text carries its excerpt as `snippet`. [docs/query_path_visual.md](docs/query_path_visual.md) describes every stage.
+
 ---
 
 ## What you can do with it

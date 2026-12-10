@@ -127,6 +127,8 @@ dockg analyze [CORPUS_ROOT] [OPTIONS]
 
 Runs the full `DocKGAnalyzer` pipeline — baseline stats, per-document metrics, semantic coverage, orphan detection, hot chunks, and actionable insights.
 
+From Python, `DocKG(corpus_root).analyze()` runs the same analyzer and returns a Markdown report as a string: baseline counts, semantic coverage, the largest documents, hot chunks, issues and strengths. It writes no file.
+
 | Option     | Default               | Description                            |
 |------------|-----------------------|----------------------------------------|
 | `--db`     | `.dockg/graph.sqlite` | SQLite database path                   |
