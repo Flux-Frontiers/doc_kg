@@ -66,6 +66,12 @@ def test_query_keeps_score_and_adds_semantic(kg):
         assert n["relevance"]["semantic"] == n["relevance"]["score"]
         assert n["module_path"] == n["file_path"]
         assert n["docstring"] == (n.get("text") or n.get("title") or "")[:200]
+    # kg-rag reads ``score`` as the hit's similarity, so it is never rescaled:
+    # a query no page fully matches has a best score below 1.0.
+    partial = kg.query("whale fuel", k=5).nodes
+    assert partial and max(n["relevance"]["score"] for n in partial) < 1.0
+    for n in partial:
+        assert n["relevance"]["score"] == pytest.approx(1 - n["relevance"]["dist"], abs=1e-4)
     scores = {n["relevance"]["semantic"] for n in nodes}
     assert len(scores) > 1
     packed = kg.pack("whale song", k=5, min_score=max(scores)).nodes
