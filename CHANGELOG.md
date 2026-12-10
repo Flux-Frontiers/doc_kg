@@ -44,6 +44,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The line under the name is a tagline.** The mark and banner read
   "DOCUMENTS AS A GRAPH" instead of the organization and repository name.
+- **Requires kgmodule-utils 0.35.0**, the release with the contract checks
+  and `embedder=` on `KGModule`. The lock moves filelock from 4.2.4 to
+  4.4.2, which closes 30 security alerts, and sentence-transformers from
+  6.2.0 back to 5.7.0, because kgmodule-utils caps it below 6.
 
 ### Removed
 
