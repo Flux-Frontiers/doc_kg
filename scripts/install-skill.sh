@@ -139,7 +139,7 @@ else
     SCRIPT_DIR=""
     REPO_ROOT=""
 fi
-LOCAL_SKILL="${REPO_ROOT:+${REPO_ROOT}/.claude/skills/dockg/SKILL.md}"
+LOCAL_SKILL="${REPO_ROOT:+${REPO_ROOT}/plugin/skills/dockg/SKILL.md}"
 
 # The target repo is where the user ran the script from (CWD).
 TARGET_REPO="${PWD}"
@@ -173,18 +173,18 @@ for SKILL_DIR in "${SKILL_DIRS[@]}"; do
             echo "  Copying skill file from local clone..."
             FIRST_RUN=0
         fi
-        _exec cp "${REPO_ROOT}/.claude/skills/dockg/SKILL.md" "${SKILL_DIR}/SKILL.md"
+        _exec cp "${REPO_ROOT}/plugin/skills/dockg/SKILL.md" "${SKILL_DIR}/SKILL.md"
     else
         if [ "${FIRST_RUN:-1}" = "1" ]; then
             echo "→ No local clone detected. Downloading from GitHub..."
             FIRST_RUN=0
         fi
         if [ -n "$DRY_RUN" ]; then
-            echo "  [dry-run] would download ${RAW_BASE}/.claude/skills/dockg/SKILL.md → ${SKILL_DIR}/SKILL.md"
+            echo "  [dry-run] would download ${RAW_BASE}/plugin/skills/dockg/SKILL.md → ${SKILL_DIR}/SKILL.md"
         elif command -v curl &>/dev/null; then
-            curl -fsSL "${RAW_BASE}/.claude/skills/dockg/SKILL.md" -o "${SKILL_DIR}/SKILL.md"
+            curl -fsSL "${RAW_BASE}/plugin/skills/dockg/SKILL.md" -o "${SKILL_DIR}/SKILL.md"
         elif command -v wget &>/dev/null; then
-            wget -q "${RAW_BASE}/.claude/skills/dockg/SKILL.md" -O "${SKILL_DIR}/SKILL.md"
+            wget -q "${RAW_BASE}/plugin/skills/dockg/SKILL.md" -O "${SKILL_DIR}/SKILL.md"
         else
             echo "ERROR: Neither curl nor wget found. Install one and retry."
             exit 1
