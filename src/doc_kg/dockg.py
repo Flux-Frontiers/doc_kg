@@ -562,7 +562,7 @@ def parse_corpus(
             _chunk_kmeans_topics: list[str | None] = []
             if _kmeans_data is not None and chunks:
                 batch_texts = [c["text"] for c in chunks]
-                raw_embs = _kmeans_embedder.embed_texts(batch_texts)  # ty: ignore[unresolved-attribute]
+                raw_embs = _kmeans_embedder.embed_texts(batch_texts)  # ty: ignore[missing-union-attribute]
                 arr = _sk_normalize(_np.asarray(raw_embs, dtype="float32"))  # type: ignore[name-defined]
                 cluster_idxs = _kmeans_data["kmeans"].predict(arr)
                 _chunk_kmeans_topics = [_kmeans_data["labels"][int(i)] for i in cluster_idxs]

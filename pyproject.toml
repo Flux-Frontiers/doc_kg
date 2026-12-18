@@ -39,7 +39,7 @@ packages = [{ include = "doc_kg", from = "src" }]
 # ---------------------------------------------------------------------------
 [project]
 name = "doc-kg"
-version = "0.31.0"
+version = "0.31.1"
 description = "A tool to build a semantically searchable knowledge graph from markdown and text documents"
 readme = "README.md"
 license = "Elastic-2.0"
@@ -176,7 +176,7 @@ root = ["src"]
 
 [tool.ty.rules]
 # Be lenient about third-party stubs (mirrors mypy's ignore_missing_imports).
-unresolved-import = "ignore"
+import-not-found = "ignore"
 # Whether a `ty: ignore` is needed depends on which optional packages are
 # installed (topics.py's `yaml = None` fallback, for one), so a suppression can
 # look unused in one environment and be required in another. Keep them.
