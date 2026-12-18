@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The `dockg` Claude Code skill moved to `plugin/skills/dockg/SKILL.md`.
+  `.claude/skills/dockg` is now a symlink to it, and
+  `scripts/install-skill.sh` copies or downloads it from the new path.
+
+### Removed
+
+- The `skill-creator` and `documentation-lookup` skills in
+  `.claude/skills`. They are general-purpose skills, not part of doc-kg.
+
 ## [0.31.0] - 2026-12-10
 
 ### Added
