@@ -20,6 +20,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+from collections.abc import Iterable
 from dataclasses import dataclass
 from importlib.metadata import version as _pkg_version
 from pathlib import Path
@@ -252,7 +253,7 @@ def _node_quote(node: dict) -> dict | None:
 
 
 def _trace_paths(
-    seed_ids: set[str],
+    seed_ids: Iterable[str],
     node_map: dict[str, dict],
     edges: list[dict],
     targets: set[str],
@@ -263,7 +264,8 @@ def _trace_paths(
     (treated as undirected, matching :meth:`GraphStore.expand`'s traversal), then
     walks parent pointers back to the nearest seed for every id in *targets*.
 
-    :param seed_ids: Semantic seed node ids (BFS sources, hop 0).
+    :param seed_ids: Semantic seed node ids (BFS sources, hop 0), best
+        match first, so a target reachable from two seeds traces to the better.
     :param node_map: ``{id: node dict}`` for every expanded node.
     :param edges: Edge dicts (``src``, ``rel``, ``dst``, optional ``evidence``)
         spanning the expanded subgraph.
@@ -1120,7 +1122,9 @@ class DocKG:
         seed_rank = self._fused_seeds(
             q, k, file_prefixes=source_path_prefixes, node_kinds=node_kinds
         )
-        seed_ids: set[str] = set(seed_rank.keys())
+        # Best match first, by the distance a neighbour inherits (``dist``), not
+        # the fused rank: expand credits a shared neighbour to the first seed.
+        seed_ids: list[str] = sorted(seed_rank, key=lambda i: seed_rank[i]["dist"])
 
         meta = self.store.expand(seed_ids, hop=hop, rels=rels)
         all_ids = set(meta.keys())
@@ -1243,7 +1247,9 @@ class DocKG:
         seed_rank = self._fused_seeds(
             q, k, file_prefixes=source_path_prefixes, node_kinds=node_kinds
         )
-        seed_ids: set[str] = set(seed_rank.keys())
+        # Best match first, by the distance a neighbour inherits (``dist``), not
+        # the fused rank: expand credits a shared neighbour to the first seed.
+        seed_ids: list[str] = sorted(seed_rank, key=lambda i: seed_rank[i]["dist"])
 
         meta = self.store.expand(seed_ids, hop=hop, rels=rels)
         all_ids = set(meta.keys())

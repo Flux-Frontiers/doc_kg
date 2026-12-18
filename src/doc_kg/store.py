@@ -653,7 +653,7 @@ class GraphStore:
 
     def expand(
         self,
-        seed_ids: set[str],
+        seed_ids: Iterable[str],
         *,
         hop: int = 1,
         rels: tuple[str, ...] = DEFAULT_RELS,
@@ -670,18 +670,29 @@ class GraphStore:
         nodes before each hop to prevent explosive expansion through
         high-degree hub nodes (e.g. CO_OCCURS_WITH, CONTAINS).
 
-        :param seed_ids: Starting node IDs (hop 0).
+        A node reached from several seeds at the same hop is credited
+        (``via_seed``) to the seed that comes first in *seed_ids*, so pass the
+        seeds best match first. The frontier keeps that order at every hop,
+        and the cap keeps its head. A set gives no such order, so a set is
+        taken in sorted ID order, the same in every process.
+
+        :param seed_ids: Starting node IDs (hop 0), best match first.
         :param hop: Maximum number of hops to traverse.
         :param rels: Edge relation types to follow.
-        :param max_frontier: Maximum frontier size per hop.  Excess nodes are
-            dropped before the next hop (seeds are always kept at hop 0).
+        :param max_frontier: Maximum frontier size per hop.  The nodes
+            reached from the weakest seeds are dropped before the next hop
+            (seeds are always kept at hop 0).
         :return: ``{node_id: ProvMeta}`` for all reachable nodes.
         """
         rels = tuple(rels)
         rel_ph = ",".join("?" for _ in rels)
 
-        meta: dict[str, ProvMeta] = {sid: ProvMeta(best_hop=0, via_seed=sid) for sid in seed_ids}
-        frontier: set[str] = set(seed_ids)
+        if isinstance(seed_ids, (set, frozenset)):
+            seed_ids = sorted(seed_ids)
+        meta: dict[str, ProvMeta] = {}
+        for sid in seed_ids:
+            meta.setdefault(sid, ProvMeta(best_hop=0, via_seed=sid))
+        frontier: list[str] = list(meta)
 
         for h in range(1, hop + 1):
             if not frontier:
@@ -689,44 +700,42 @@ class GraphStore:
 
             # Cap frontier to prevent explosive fan-out through hub nodes.
             if len(frontier) > max_frontier:
-                frontier = set(list(frontier)[:max_frontier])
+                frontier = frontier[:max_frontier]
 
             # Load frontier + provenance into a temp table for batch lookup.
             self.con.execute("DROP TABLE IF EXISTS _tmp_frontier;")
             self.con.execute(
-                "CREATE TEMP TABLE _tmp_frontier (id TEXT PRIMARY KEY, via_seed TEXT);"
+                "CREATE TEMP TABLE _tmp_frontier (id TEXT PRIMARY KEY, via_seed TEXT, ord INTEGER);"
             )
             self.con.executemany(
-                "INSERT INTO _tmp_frontier (id, via_seed) VALUES (?, ?)",
-                [(nid, meta[nid].via_seed) for nid in frontier],
+                "INSERT INTO _tmp_frontier (id, via_seed, ord) VALUES (?, ?, ?)",
+                [(nid, meta[nid].via_seed, i) for i, nid in enumerate(frontier)],
             )
 
             # Two index-friendly JOIN scans (no OR) unified with UNION ALL.
             # Uses composite indexes idx_edges_src_rel and idx_edges_dst_rel.
             rows = self.con.execute(
                 f"""
-                SELECT f.via_seed, e.src, e.dst
+                SELECT f.ord, f.via_seed, e.src, e.dst
                 FROM _tmp_frontier f
                 JOIN edges e ON e.src = f.id
                 WHERE e.rel IN ({rel_ph})
                 UNION ALL
-                SELECT f.via_seed, e.src, e.dst
+                SELECT f.ord, f.via_seed, e.src, e.dst
                 FROM _tmp_frontier f
                 JOIN edges e ON e.dst = f.id
                 WHERE e.rel IN ({rel_ph})
+                ORDER BY 1, 3, 4
                 """,
                 (*rels, *rels),
             ).fetchall()
 
-            nxt: set[str] = set()
-            for via_seed, src, dst in rows:
+            nxt: list[str] = []
+            for _ord, via_seed, src, dst in rows:
                 for cand in (src, dst):
                     if cand not in meta:
                         meta[cand] = ProvMeta(best_hop=h, via_seed=via_seed)
-                        nxt.add(cand)
-                    elif h < meta[cand].best_hop:
-                        meta[cand] = ProvMeta(best_hop=h, via_seed=via_seed)
-                        nxt.add(cand)
+                        nxt.append(cand)
 
             frontier = nxt
 
