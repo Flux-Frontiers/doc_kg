@@ -1,48 +1,40 @@
-# Release Notes -- v0.31.0
+# Release Notes -- v0.31.1
 
-> Released: 2026-12-10
+> Released: 2026-12-18
 
-DocKG 0.31.0 keeps the kg_utils contract, so kg-rag can serve a document
-corpus through its generic adapter, and it fixes path-scoped queries, which
-have raised an error since 0.29.0. Every contract change is an addition: the
-keys and scores a caller reads today are unchanged.
+DocKG 0.31.1 fixes how graph expansion credits a node that two search
+matches share. Such a node is now scored from the closer match, so results
+with `hop` > 0 rank neighbors by the best evidence that reached them. Results
+at `hop=0` are unchanged.
 
 ## What changed
 
-**A query scoped to a path prefix runs again.** Since 0.29.0, `query()` and
-`pack()` with `source_path_prefixes` raised
-`sqlite3.OperationalError: no such function: starts_with`, because the vector
-prefilter still called a LanceDB function after sqlite-vec became the only
-store. The prefilter now compares the leading characters of `file_path`.
-kg-rag skips a KG that raises, so a path-scoped federated query returned
-nothing from document and Gutenberg corpora during that time. Scoping by
-`node_kinds` alone was never affected.
+**A node next to two matches is credited to the better one.** `expand` kept
+its frontier in node-ID order, so a node reached from two seeds at the same
+hop took the lowest-ID seed as its `via_seed`, and `query` and `pack` scored
+it by that seed's `dist` even when another seed was closer. `expand` now
+walks the seeds in the order given and keeps that order at every hop, and
+the `max_frontier` cap drops the weakest seeds' neighbors first. `query` and
+`pack` pass the seeds sorted by `dist`, the distance a neighbor inherits.
+They do not use the fused rank, because a lexical-only match can rank first
+while carrying a deliberately high `dist`. On kgrag_priv's document index,
+the hop-1 results scored from a farther seed than necessary went from 2 of
+205 to 0 of 208. A caller that passes a set of seeds gets them in sorted ID
+order, as before, so its results stay the same in every process. This
+matches kgmodule-utils 0.37.0.
 
-**Result nodes carry the contract's keys.** Each node has
-`relevance.semantic` (the same value as `relevance.score`), `module_path`
-(its `file_path`) and `docstring` (the first 200 characters of its text).
-Each `pack()` node that has text carries its excerpt as `snippet`, with no
-line span. The JSON form and the MCP `query` tool gain only
-`relevance.semantic`.
+**Current dependencies.** The lock tracks kgmodule-utils 0.37.0 and current
+releases of the other dependencies. No dependency floor changed.
 
-**`min_score` and `analyze()`.** `query()` and `pack()` take `min_score`,
-which drops nodes whose `relevance.semantic` is below it.
-`DocKG.analyze()` returns the corpus analysis as Markdown and writes no
-file.
-
-**A new logo.** The mark is redrawn in Art Techno: a page that holds its own
-graph, with the tagline DOCUMENTS AS A GRAPH. The README's images now use
-absolute URLs, so they show on PyPI.
-
-**Dependencies.** DocKG requires kgmodule-utils 0.35.0. The lock carries
-filelock 4.4.2, which closes 30 security alerts, and sentence-transformers
-5.7.0, because kgmodule-utils caps it below 6.
+**The `dockg` skill moved.** The Claude Code skill now lives at
+`plugin/skills/dockg/SKILL.md`; `.claude/skills/dockg` is a symlink to it.
 
 ## Upgrading
 
-No rebuild is needed; stores built by 0.30.0 are read as they are. If you
-worked around the path-prefix error by filtering results yourself, you can
-pass `source_path_prefixes` again.
+No rebuild is needed: the index format is unchanged. Results with `hop` > 0
+can change in order and, under `max_nodes`, in membership. Gutenberg's Swift
+export packs and golden query list do not use graph expansion and are
+unchanged.
 
 ---
 

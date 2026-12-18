@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.31.1] - 2026-12-18
+
 ### Fixed
 
 - **A node next to two matches is credited to the better one.**
@@ -15,14 +17,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `via_seed`, and `query` and `pack` ranked it by that seed's `dist` even
   when another seed was closer. `expand` now takes the seeds in order,
   keeps that order at every hop, and cuts the frontier to `max_frontier`
-  from its head, so the weakest seeds' neighbours go first. `query` and
-  `pack` pass the seeds by `dist`, the value a neighbour inherits, not by
+  from its head, so the weakest seeds' neighbors go first. `query` and
+  `pack` pass the seeds by `dist`, the value a neighbor inherits, not by
   fused rank: a lexical-only seed can rank first while carrying a
   deliberately high `dist`. A set of seeds is taken in sorted ID order, as
   before. This matches kgmodule-utils 0.37.0 (fleet sweep item 138).
 
 ### Changed
 
+- The lock tracks kgmodule-utils 0.37.0 and current releases of the other
+  dependencies. The floors are unchanged. ty 1.5.0 renamed two rules, so
+  the ty settings and one suppression use the new names.
 - The `dockg` Claude Code skill moved to `plugin/skills/dockg/SKILL.md`.
   `.claude/skills/dockg` is now a symlink to it, and
   `scripts/install-skill.sh` copies or downloads it from the new path.
