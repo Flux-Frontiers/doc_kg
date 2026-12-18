@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A node next to two matches is credited to the better one.**
+  `GraphStore.expand` keyed its frontier by node ID, so a node reached
+  from two seeds at the same hop took the lowest-ID seed as its
+  `via_seed`, and `query` and `pack` ranked it by that seed's `dist` even
+  when another seed was closer. `expand` now takes the seeds in order,
+  keeps that order at every hop, and cuts the frontier to `max_frontier`
+  from its head, so the weakest seeds' neighbours go first. `query` and
+  `pack` pass the seeds by `dist`, the value a neighbour inherits, not by
+  fused rank: a lexical-only seed can rank first while carrying a
+  deliberately high `dist`. A set of seeds is taken in sorted ID order, as
+  before. This matches kgmodule-utils 0.37.0 (fleet sweep item 138).
+
 ### Changed
 
 - The `dockg` Claude Code skill moved to `plugin/skills/dockg/SKILL.md`.
