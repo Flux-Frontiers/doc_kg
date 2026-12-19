@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The README quick-start and `docs/INSTALLATION.md` install `dockg` as a
+  global tool with `uv tool install doc-kg`, the copy the Claude Code plugin
+  runs. `pip install doc-kg` stays as the path for library use.
+
 ## [0.32.0] - 2026-12-19
 
 ### Added

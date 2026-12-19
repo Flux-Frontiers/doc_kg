@@ -81,7 +81,7 @@ The agent benefit is the same as with PyCodeKG: tools return *actual text* with 
 **Requirements:** Python ≥ 3.12, < 3.14
 
 ```bash
-pip install doc-kg
+uv tool install doc-kg            # the dockg command, from any directory
 
 cd /path/to/your/corpus
 dockg build .                     # index the corpus
@@ -89,7 +89,7 @@ dockg query "your question"       # hybrid search
 dockg pack  "your question"       # LLM-ready passage pack
 ```
 
-Variants (editable install, Streamlit visualizer, MCP setup, contributor setup) are in [docs/INSTALLATION.md](docs/INSTALLATION.md).
+`dockg` is a tool, installed once and run from any corpus; the Claude Code plugin runs that copy. To import DocKG as a library instead, `pip install doc-kg`. Variants (editable install, Streamlit visualizer, MCP setup, contributor setup) are in [docs/INSTALLATION.md](docs/INSTALLATION.md).
 
 ---
 
