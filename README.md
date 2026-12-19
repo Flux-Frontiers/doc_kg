@@ -63,6 +63,15 @@ dockg analyze docs/                                   # corpus health report + s
 
 Run `dockg-mcp` and Claude (or any MCP-aware client) gets the fleet's five canonical tools backed by the same graph: `stats`, `query`, `pack`, `get_node` and `neighbors`, the same names as every Flux-Frontiers KG server, with DocKG's own search behind `query` and `pack`. The tool list prints with `dockg mcp --manifest`; see `get_node`. Setup for Claude Code, Claude Desktop, Kilo Code, Copilot, and Cline is a single JSON entry — see [docs/MCP.md](docs/MCP.md).
 
+In Claude Code, install the `dockg` plugin instead of editing `.mcp.json`. It brings the server and the DocKG skill, and runs the globally installed `dockg` (`uv tool install doc-kg`):
+
+```
+/plugin marketplace add Flux-Frontiers/KGRAG
+/plugin install dockg@flux-frontiers
+```
+
+Turn on auto-update for the `flux-frontiers` marketplace in `/plugin` to get each release. Details: [docs/INSTALLATION.md](docs/INSTALLATION.md#claude-code-plugin).
+
 The agent benefit is the same as with PyCodeKG: tools return *actual text* with source attribution rather than the model's best reconstruction from training data. Multi-step workflows — *"find the deployment section, check what it references, summarise what would need updating if the port changes"* — become a handful of grounded calls instead of repeated file reads.
 
 ---

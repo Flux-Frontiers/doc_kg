@@ -114,6 +114,35 @@ Start the server:
 dockg-mcp --repo /path/to/your/corpus
 ```
 
+### Claude Code plugin
+
+In Claude Code, the `dockg` plugin replaces the `.mcp.json` entry below. It
+starts the server for the open project and adds the `dockg` skill.
+
+1. Install the tool globally. The plugin runs it and never installs Python:
+
+   ```bash
+   uv tool install doc-kg
+   ```
+
+2. Add the fleet marketplace and install the plugin:
+
+   ```
+   /plugin marketplace add Flux-Frontiers/KGRAG
+   /plugin install dockg@flux-frontiers
+   ```
+
+3. In `/plugin`, turn on auto-update for the `flux-frontiers` marketplace.
+
+Under the plugin, tools are named `mcp__plugin_dockg_dockg__<tool>` and the
+skill `dockg:dockg`. Remove any `dockg` entry from the project's
+`.mcp.json`, or Claude Code starts the server twice. The server starts only
+in a folder with a built graph (`dockg build`).
+
+To regenerate the plugin's files after changing a tool, run
+`dockg mcp --write-plugin plugin` from the repo root;
+`tests/test_plugin.py` fails until you do.
+
 ### Claude Code / Kilo Code
 
 Add to `.mcp.json` in your project root:

@@ -3,6 +3,12 @@
 A practical reference for the five MCP tools, with examples drawn from document corpora.
 All queries below work against a live DocKG knowledge graph built from `.md`, `.txt`, `.rst`, and `.pdf` files.
 
+With the Claude Code plugin, each tool is named
+`mcp__plugin_dockg_dockg__<tool>`, for example
+`mcp__plugin_dockg_dockg__query`. Every tool and its parameters are listed
+in `plugin/skills/dockg/references/tools.md`, which is generated from the
+server.
+
 ---
 
 ## The Five Tools at a Glance

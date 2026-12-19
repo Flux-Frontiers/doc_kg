@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "dockg": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/bin/dockg-mcp",
+      "args": [
+        "--repo",
+        "${CLAUDE_PROJECT_DIR}"
+      ]
+    }
+  }
+}
