@@ -1,6 +1,6 @@
 {
   "name": "dockg",
-  "version": "0.31.1",
+  "version": "0.32.0",
   "description": "A tool to build a semantically searchable knowledge graph from markdown and text documents",
   "author": {
     "name": "Eric G. Suchanek, PhD"
