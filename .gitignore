@@ -273,3 +273,5 @@ commit.txt
 .mcp.json
 .mcp.json.sav
 # === end KG generated artifacts ===
+# The plugin's MCP config is generated and portable; track it.
+!/plugin/.mcp.json

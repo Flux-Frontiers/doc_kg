@@ -424,5 +424,6 @@ export DOCKG_MODEL_DIR=/path/to/shared/models
 
 Both are in the doc_kg repo (`~/repos/doc_kg`, https://github.com/Flux-Frontiers/doc_kg).
 
+See `references/tools.md` in this skill for every MCP tool and its parameters, generated from the server.
 See `docs/MCP.md` for complete MCP config templates and tool semantics.
 See `docs/ingestion.md` for the complete ingestion architecture (core build + multipass pipeline).
