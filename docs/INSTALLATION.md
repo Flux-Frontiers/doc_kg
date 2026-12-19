@@ -3,31 +3,39 @@
 ## Requirements
 
 - Python ≥ 3.12, < 3.14
-- `pip` or `poetry`
+- `uv` (or `pipx`) for the tool install; `pip` or `poetry` for library use
 
 ---
 
 ## Quick install
 
 ```bash
-pip install doc-kg
+uv tool install doc-kg            # or: pipx install doc-kg
 ```
 
-That's the recommended path for most users. The core runtime includes the graph store, vector index, chunker, CLI, and MCP server.
+That's the recommended path for most users: `dockg` is a command you run
+against a corpus, so install it once, globally. The Claude Code plugin and
+the MCP configs below run this copy. The core runtime includes the graph
+store, vector index, chunker, CLI, and MCP server. After a new release,
+upgrade with `uv tool upgrade doc-kg`.
+
+To import DocKG as a library in your own project, use `pip install doc-kg`.
 
 ---
 
 ## Install variants
 
+Each extra works with `uv tool install` and with `pip install`:
+
 ```bash
 # Core only (CLI + MCP, no visualizer)
-pip install doc-kg
+uv tool install doc-kg
 
 # With Streamlit / PyVis visualizer
-pip install 'doc-kg[viz]'
+uv tool install 'doc-kg[viz]'
 
 # Everything above
-pip install 'doc-kg[analysis,sqlite-vec,viz]'
+uv tool install 'doc-kg[analysis,sqlite-vec,viz]'
 
 # Development (pytest, ruff, ty, pre-commit, pdoc) — Poetry only
 poetry install --with dev
