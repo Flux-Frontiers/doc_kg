@@ -82,8 +82,9 @@ class TextChunker:
                                  is provided.
     :param embedder: Optional :class:`~doc_kg.index.Embedder` for semantic
                      boundary detection.
-    :param min_chunk_chars: Minimum characters before a chunk is emitted
-                            (prevents micro-chunks from headings or empty lines).
+    :param min_chunk_chars: A piece shorter than this joins its neighbor
+                            instead of being a chunk of its own; no text is
+                            dropped.
     """
 
     def __init__(
@@ -143,10 +144,11 @@ class TextChunker:
                         "char_start": sc["char_start"],
                         "char_end": sc["char_end"],
                         "references": refs,
+                        "short": sc.get("short", False),
                     }
                 )
 
-        return chunks
+        return _join_short_chunks(chunks, text)
 
     # ------------------------------------------------------------------
     # Plain text chunking
@@ -166,9 +168,10 @@ class TextChunker:
                     "char_start": sc["char_start"],
                     "char_end": sc["char_end"],
                     "references": refs,
+                    "short": sc.get("short", False),
                 }
             )
-        return result
+        return _join_short_chunks(result, text)
 
     # ------------------------------------------------------------------
     # Core semantic chunking
@@ -360,7 +363,9 @@ def _groups_to_chunks(
     :param groups: List of sentence lists.
     :param full_text: Original section text (used to locate char offsets).
     :param base_offset: Character offset of *full_text* in the source file.
-    :param min_chunk_chars: Drop chunks shorter than this.
+    :param min_chunk_chars: A group shorter than this is not a chunk of its
+        own: it joins the chunk before it. A short first group is returned
+        with ``"short": True`` so the caller can join it across a heading.
     :return: List of ``{"text", "char_start", "char_end"}`` dicts.
     """
     chunks: list[dict] = []
@@ -370,8 +375,7 @@ def _groups_to_chunks(
         if not group:
             continue
         chunk_text = " ".join(group)
-        if len(chunk_text) < min_chunk_chars:
-            continue
+        short = len(chunk_text) < min_chunk_chars
 
         span = _locate_group(group, full_text, search_from)
         if span is not None:
@@ -391,16 +395,63 @@ def _groups_to_chunks(
             else:
                 end_pos += len(last_sent)
 
-        chunks.append(
-            {
+        if short and chunks:
+            prev = chunks[-1]
+            end = max(prev["char_end"], base_offset + end_pos)
+            prev["text"] = full_text[prev["char_start"] - base_offset : end - base_offset]
+            prev["char_end"] = end
+        else:
+            chunk = {
                 "text": chunk_text,
                 "char_start": base_offset + pos,
                 "char_end": base_offset + end_pos,
             }
-        )
+            if short:
+                chunk["short"] = True
+            chunks.append(chunk)
         search_from = pos
 
     return chunks
+
+
+def _join_short_chunks(chunks: list[dict], text: str) -> list[dict]:
+    """Join each chunk flagged ``short`` to the chunk before it, across headings.
+
+    A section whose whole text is under the minimum (a one-line speech under a
+    speaker heading) has no chunk of its own to join, so it joins the previous
+    section's last chunk, heading and all; the first one in a document joins
+    the next chunk instead. A document with no other chunk keeps it, so no
+    text is dropped.
+
+    :param chunks: Chunk dicts in document order, with absolute offsets.
+    :param text: The whole document the offsets point into.
+    :return: Chunk dicts with no ``short`` flag left.
+    """
+    out: list[dict] = []
+    pending: dict | None = None
+    for chunk in chunks:
+        if chunk.pop("short", False):
+            if out:
+                prev = out[-1]
+                prev["char_end"] = max(prev["char_end"], chunk["char_end"])
+                prev["text"] = text[prev["char_start"] : prev["char_end"]]
+                prev["references"] = _extract_links(prev["text"])
+            elif pending is None:
+                pending = chunk
+            else:
+                pending["char_end"] = chunk["char_end"]
+                pending["text"] = text[pending["char_start"] : pending["char_end"]]
+            continue
+        if pending is not None:
+            chunk["char_start"] = pending["char_start"]
+            chunk["text"] = text[chunk["char_start"] : chunk["char_end"]]
+            chunk["references"] = _extract_links(chunk["text"])
+            pending = None
+        out.append(chunk)
+    if pending is not None:
+        pending["references"] = _extract_links(pending["text"])
+        out.append(pending)
+    return out
 
 
 def _locate_group(group: list[str], full_text: str, search_from: int) -> tuple[int, int] | None:
@@ -510,10 +561,11 @@ class SentenceGroupChunker:
                         "char_start": sc["char_start"],
                         "char_end": sc["char_end"],
                         "references": refs,
+                        "short": sc.get("short", False),
                     }
                 )
 
-        return chunks
+        return _join_short_chunks(chunks, text)
 
     def _chunk_plain(self, text: str) -> list[dict]:
         """Chunk plain text (no heading structure)."""
@@ -529,9 +581,10 @@ class SentenceGroupChunker:
                     "char_start": sc["char_start"],
                     "char_end": sc["char_end"],
                     "references": refs,
+                    "short": sc.get("short", False),
                 }
             )
-        return result
+        return _join_short_chunks(result, text)
 
     def _sentence_group_chunks(self, text: str, *, base_offset: int = 0) -> list[dict]:
         """Group consecutive sentences into fixed-count chunks.
@@ -704,7 +757,11 @@ class VerseChunker:
             for i in range(0, len(chapter_verses), self.verses_per_chunk):
                 group = chapter_verses[i : i + self.verses_per_chunk]
                 chunk_text = " ".join(v["text"] for v in group)
-                if len(chunk_text) < self.min_chunk_chars:
+                if len(chunk_text) < self.min_chunk_chars and i > 0:
+                    prev = chunks[-1]
+                    prev["text"] += " " + chunk_text
+                    prev["char_end"] = group[-1]["char_end"]
+                    prev["verse_end"] = group[-1]["verse"]
                     continue
                 chunks.append(
                     {
@@ -773,11 +830,12 @@ def _plain_verse_fallback(text: str, min_chunk_chars: int) -> list[dict]:
     """Return a single chunk for documents with no verse refs.
 
     :param text: Full document text.
-    :param min_chunk_chars: Minimum chunk size.
+    :param min_chunk_chars: Unused; kept for the call signature. A short
+        document is still one chunk, so no text is dropped.
     :return: List of chunk dicts (0 or 1 elements).
     """
     stripped = text.strip()
-    if len(stripped) < min_chunk_chars:
+    if not stripped:
         return []
     return [
         {

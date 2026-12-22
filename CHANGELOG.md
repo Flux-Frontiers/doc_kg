@@ -13,6 +13,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   global tool with `uv tool install doc-kg`, the copy the Claude Code plugin
   runs. `pip install doc-kg` stays as the path for library use.
 
+### Fixed
+
+- **No text is dropped for being short.** A piece under `min_chunk_chars`
+  (50, or 30 for verse) was dropped. Now it joins the chunk before it in
+  the same section. A section whose whole text is that short, such as a
+  one-line speech under a speaker heading, joins the previous section's
+  last chunk, heading and all. The first one in a document joins the
+  next chunk, and a document with nothing else is still one chunk. A
+  short verse window joins the one before it in the chapter. No chunk is
+  added, except that a document shorter than the minimum now has one
+  chunk instead of none. Pepys lost closing lines such as "So to supper,
+  prayers, and bed." (about 4,000 characters), and a play's one-line
+  exchanges vanished (The House of Atreus lost 6.8% of its text from its
+  chunks). Rebuild an index to get the text back.
+
 ## [0.32.0] - 2026-12-19
 
 ### Added
