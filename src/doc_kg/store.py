@@ -24,7 +24,7 @@ import contextlib
 import json
 import re
 import sqlite3
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -789,6 +789,7 @@ class GraphStore:
         limit: int = 24,
         file_prefixes: Sequence[str] | None = None,
         node_kinds: Sequence[str] | None = None,
+        node_ids: Collection[str] | None = None,
     ) -> list[str]:
         """BM25 lexical search over chunk text via FTS5.
 
@@ -797,16 +798,19 @@ class GraphStore:
         best-first.  Returns ``[]`` when the index is absent (older corpora) or
         the query has no usable terms, so callers degrade to dense-only.
 
-        When ``file_prefixes`` or ``node_kinds`` are given, the underlying SQL is
+        When ``file_prefixes``, ``node_kinds`` or ``node_ids`` are given, the underlying SQL is
         constrained so the filter is applied *in the database* (true pushdown)
         rather than discarding rows after retrieval — this keeps the BM25 budget
-        focused on in-scope nodes (e.g. a single genre subtree).
+        focused on in-scope nodes (e.g. a single genre subtree).  The fallback
+        then runs when no *in-scope* node holds the phrase.
 
         :param query: Natural-language query string.
         :param limit: Maximum number of chunk IDs to return.
         :param file_prefixes: Restrict to nodes whose ``file_path`` starts with
             any of these prefixes (matched with SQL ``LIKE '<prefix>%'``).
         :param node_kinds: Restrict to nodes whose ``kind`` is in this set.
+        :param node_ids: Restrict to these node IDs, however many; an empty
+            collection matches nothing.
         :return: Ordered list of node IDs.
         """
         if not self.has_fts():
@@ -816,7 +820,9 @@ class GraphStore:
             return []
         con = self.con
 
-        filter_sql, filter_params = _node_filter_sql(file_prefixes, node_kinds, alias="n")
+        filter_sql, filter_params = _node_filter_sql(
+            file_prefixes, node_kinds, node_ids=node_ids, alias="n"
+        )
 
         def _run(match: str) -> list[str]:
             try:
@@ -871,18 +877,21 @@ def _node_filter_sql(
     file_prefixes: Sequence[str] | None,
     node_kinds: Sequence[str] | None,
     *,
+    node_ids: Collection[str] | None = None,
     alias: str = "n",
 ) -> tuple[str, list[str]]:
     """Build a parameterised SQL fragment scoping a ``nodes`` query.
 
     Produces a leading-``AND`` clause (or empty string) plus the ordered bind
-    parameters, restricting rows by ``file_path`` prefix and/or ``kind``.  All
+    parameters, restricting rows by ``file_path`` prefix, ``kind`` and/or ``id``.  All
     values are bound, never interpolated, so prefixes/kinds are injection-safe.
 
     :param file_prefixes: Prefixes matched as ``file_path LIKE '<prefix>%'``
         (OR-combined).  ``%`` and ``_`` in a prefix are escaped so they match
         literally.
     :param node_kinds: Allowed ``kind`` values (IN-combined).
+    :param node_ids: Allowed ``id`` values, bound as one JSON array because
+        SQLite limits the number of bound parameters.  Empty allows none.
     :param alias: Table alias for the ``nodes`` table in the surrounding query.
     :return: ``(sql_fragment, params)`` where ``sql_fragment`` begins with
         ``" AND "`` when non-empty.
@@ -900,6 +909,9 @@ def _node_filter_sql(
         placeholders = ", ".join("?" for _ in node_kinds)
         clauses.append(f"{alias}.kind IN ({placeholders})")
         params.extend(node_kinds)
+    if node_ids is not None:
+        clauses.append(f"{alias}.id IN (SELECT value FROM json_each(?))")
+        params.append(json.dumps(list(node_ids)))
     if not clauses:
         return "", []
     return " AND " + " AND ".join(clauses), params

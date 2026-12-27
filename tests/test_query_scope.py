@@ -188,6 +188,27 @@ class TestSearchLexicalPushdown:
         assert ids == ["chunk:sci-fi/dune.md:0"]
         store.close()
 
+    def test_node_ids_apply_before_the_phrase_is_judged(self, tmp_path):
+        """A phrase found only outside the set must not stop the any-word search."""
+        store = self._store(tmp_path)
+        phrase = "galactic travel"  # word for word in the sci-fi chunk alone
+        assert store.search_lexical(phrase) == ["chunk:sci-fi/dune.md:0"]
+        ids = store.search_lexical(phrase, node_ids={"chunk:phil/ethics.md:0"})
+        assert ids == ["chunk:phil/ethics.md:0"]
+        store.close()
+
+    def test_an_empty_set_of_node_ids_matches_nothing(self, tmp_path):
+        store = self._store(tmp_path)
+        assert store.search_lexical("desert travel", node_ids=set()) == []
+        store.close()
+
+    def test_node_ids_may_be_many_and_hold_quotes(self, tmp_path):
+        """More IDs than SQLite allows bound parameters (32,766)."""
+        store = self._store(tmp_path)
+        many = {f"chunk:o'clock:{i}" for i in range(40000)} | {"chunk:phil/ethics.md:0"}
+        assert store.search_lexical("desert travel", node_ids=many) == ["chunk:phil/ethics.md:0"]
+        store.close()
+
 
 # ---------------------------------------------------------------------------
 # A scoped query end to end, on a real build (sqlite-vec is the only backend)
