@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The `dockg` plugin also installs in Codex, from the same `flux-frontiers`
+  marketplace.
+
+### Changed
+
+- Requires `kgmodule-utils>=0.40.0`, for the generated Codex files.
+
 ## [0.32.1] - 2026-12-21
 
 ### Changed

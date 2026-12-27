@@ -70,7 +70,14 @@ In Claude Code, install the `dockg` plugin instead of editing `.mcp.json`. It br
 /plugin install dockg@flux-frontiers
 ```
 
-Turn on auto-update for the `flux-frontiers` marketplace in `/plugin` to get each release. Details: [docs/INSTALLATION.md](docs/INSTALLATION.md#claude-code-plugin).
+The same plugin installs in Codex:
+
+```bash
+codex plugin marketplace add Flux-Frontiers/KGRAG
+codex plugin add dockg@flux-frontiers
+```
+
+In Claude Code, turn on auto-update for the `flux-frontiers` marketplace in `/plugin` to get each release. Details: [docs/INSTALLATION.md](docs/INSTALLATION.md#claude-code-plugin).
 
 The agent benefit is the same as with PyCodeKG: tools return *actual text* with source attribution rather than the model's best reconstruction from training data. Multi-step workflows — *"find the deployment section, check what it references, summarise what would need updating if the port changes"* — become a handful of grounded calls instead of repeated file reads.
 
