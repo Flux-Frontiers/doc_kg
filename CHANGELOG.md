@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The `dockg` plugin also installs in Codex, from the same `flux-frontiers`
   marketplace.
+- `GraphStore.search_lexical()` takes `node_ids`, to search inside a set of
+  chunks. The any-word search now runs when no chunk in the set holds the
+  exact phrase, which a caller filtering the results could not arrange.
 
 ### Changed
 

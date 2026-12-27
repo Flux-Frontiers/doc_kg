@@ -51,7 +51,8 @@ via the same `_fused_seeds()` path.
 2. BM25 search over the contentless FTS5 table `nodes_fts` (chunk text only, ≈1× text size)
 3. **Exact-phrase query first** (adjacent terms, in order); falls back to OR-of-terms for recall
 4. **Scope pushdown:** the same prefix/kind constraints as parameterised SQL
-   (`_node_filter_sql()`, `LIKE … ESCAPE`, injection-safe)
+   (`_node_filter_sql()`, `LIKE … ESCAPE`, injection-safe). A caller can also pass `node_ids`
+   to search inside a set of chunks
 5. Degrades to `[]` (dense-only seeding) when the corpus has no FTS index
 
 #### Shared hygiene filter
