@@ -1,6 +1,6 @@
 {
   "format": "1.0",
-  "last_update": "2026-12-22T01:33:22.416711+00:00",
+  "last_update": "2026-12-27T16:00:00.106944+00:00",
   "snapshots": [
     {
       "key": "80f3e6c13e30126c69472146f3a1d4fae8a33d95",
@@ -805,6 +805,52 @@
           "nodes": 2507,
           "edges": 21237,
           "coverage_delta": 0.09633612190862495,
+          "issues_delta": 0
+        }
+      }
+    },
+    {
+      "key": "0.33.0",
+      "branch": "release/0.33.0",
+      "timestamp": "2026-12-27T16:00:00.105141+00:00",
+      "version": "0.33.0",
+      "subject": "repo:doc-kg",
+      "tool": "doc-kg",
+      "tool_version": "0.33.0",
+      "file": "0.33.0.json",
+      "metrics": {
+        "db_path": ".dockg/graph.sqlite",
+        "total_nodes": 4502,
+        "total_edges": 33853,
+        "node_counts": {
+          "chunk": 983,
+          "document": 44,
+          "entity": 1113,
+          "keyword": 1067,
+          "section": 631,
+          "topic": 664
+        },
+        "edge_counts": {
+          "CONTAINS": 1614,
+          "CO_OCCURS_WITH": 20596,
+          "HAS_KEYWORD": 3931,
+          "HAS_TOPIC": 1007,
+          "MENTIONS_ENTITY": 4317,
+          "NEXT": 344,
+          "REFERENCES": 23,
+          "SIMILAR_TO": 2021
+        },
+        "meaningful_nodes": 4458,
+        "coverage_score": 0.9847405900305187,
+        "issues_count": 0,
+        "complexity_median": 23.0
+      },
+      "deltas": {
+        "vs_previous": null,
+        "vs_baseline": {
+          "nodes": 2535,
+          "edges": 22164,
+          "coverage_delta": 0.09986086494460811,
           "issues_delta": 0
         }
       }

@@ -2,6 +2,6 @@
 
 from doc_kg.kg import DocKG
 
-__version__ = "0.32.1"
+__version__ = "0.33.0"
 
 __all__ = ["DocKG", "__version__"]
