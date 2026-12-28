@@ -494,11 +494,11 @@ See `docs/ingestion.md` for the full ingestion architecture.
 
 ## 11. This Repo's Own Graph
 
-Built with `dockg build --repo .` while preparing 0.35.0; the counts change with the docs.
+From the 0.35.0 release snapshot (`.dockg/snapshots/0.35.0.json`); the counts change with the docs.
 
 ```
-Nodes: 4,552   (document: 44 · section: 637 · chunk: 994 · topic: 674 · entity: 1,127 · keyword: 1,076)
-Edges: 34,325  (CONTAINS: 1,631 · NEXT: 349 · REFERENCES: 25 · SIMILAR_TO: 2,178 · HAS_TOPIC: 1,018 · MENTIONS_ENTITY: 4,353 · HAS_KEYWORD: 3,975 · CO_OCCURS_WITH: 20,796)
+Nodes: 4,545   (document: 44 · section: 637 · chunk: 994 · topic: 671 · entity: 1,125 · keyword: 1,074)
+Edges: 34,256  (CONTAINS: 1,631 · NEXT: 349 · REFERENCES: 25 · SIMILAR_TO: 2,181 · HAS_TOPIC: 1,018 · MENTIONS_ENTITY: 4,351 · HAS_KEYWORD: 3,975 · CO_OCCURS_WITH: 20,726)
 DB:    .dockg/graph.sqlite
 Model: BAAI/bge-small-en-v1.5 (core build and pipeline)
 ```

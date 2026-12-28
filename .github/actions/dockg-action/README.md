@@ -55,7 +55,7 @@ jobs:
 | `corpus-path` | No | `"."` | Path to the corpus to analyse, relative to the workspace root |
 | `report-path` | No | `"dockg_report.md"` | Output path for the Markdown analysis report |
 | `json-path` | No | `"dockg_results.json"` | Output path for the JSON analysis snapshot |
-| `model` | No | `"all-mpnet-base-v2"` | SentenceTransformer model used for semantic indexing |
+| `model` | No | `"BAAI/bge-small-en-v1.5"` | SentenceTransformer model used for semantic indexing |
 | `post-comment` | No | `"false"` | Post an analysis summary to the pull request (`"true"` / `"false"`) |
 | `fail-on-issues` | No | `"false"` | Exit non-zero when issues are detected (`"true"` / `"false"`) |
 | `github-token` | No | `${{ github.token }}` | Token for posting PR comments (only needed when `post-comment` is `"true"`) |
@@ -172,7 +172,7 @@ This is useful as a quality gate in CI:
     corpus-path: "docs"
     report-path: "reports/analysis.md"
     json-path: "reports/analysis.json"
-    model: "all-mpnet-base-v2"
+    model: "BAAI/bge-small-en-v1.5"
 ```
 
 ### Analyse a subdirectory with PR comment
@@ -221,7 +221,7 @@ jobs:
           corpus-path: "."
           report-path: "dockg_report.md"
           json-path: "dockg_results.json"
-          model: "all-mpnet-base-v2"
+          model: "BAAI/bge-small-en-v1.5"
           post-comment: "true"
           fail-on-issues: "false"
           github-token: ${{ secrets.GITHUB_TOKEN }}
