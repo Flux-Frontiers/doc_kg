@@ -19,7 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - `dockg snapshot save` says when nothing changed and nothing was saved, instead
-  of printing a path. The skip itself arrives with kgmodule-utils 0.41.
+  of printing a path. The skip comes with kgmodule-utils 0.41.
+- The lock carries kgmodule-utils 0.41.0.
 
 ### Fixed
 
