@@ -471,6 +471,6 @@ All artifacts under `.dockg/` are local and reproducible. Add `.dockg/` to `.git
 | Code knowledge graphs (CodeKG) | `BAAI/bge-small-en-v1.5` | 384 | Benchmark winner for code+metadata |
 
 The core build and pipeline use different models by design:
-- **Core build** embeds short node descriptions (title + name + text[:1024]) for SIMILAR_TO discovery
+- **Core build** embeds short node descriptions (title + name + text; text over 1,024 characters is embedded in overlapping windows and pooled) for SIMILAR_TO discovery
 - **Pipeline embed** embeds full document chunks for manifold analysis and MRL evaluation
 - Both produce 768-d vectors but serve different retrieval contexts

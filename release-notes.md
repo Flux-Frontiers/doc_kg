@@ -1,32 +1,37 @@
-# Release Notes -- v0.34.0
+# Release Notes -- v0.35.0
 
 > Released: 2026-12-28
 
-A program that builds an index can now say which kinds of node get a vector.
-A corpus that only ever searches passages no longer has to embed and store
-vectors for its topics, entities and keywords.
+A search can now find a passage by any part of its text. Until this release
+only the first 1,024 characters of a passage were embedded, so the end of a
+long one could not be matched by meaning. Hadith collections also get a
+chunker of their own, which keeps each report whole.
 
 ## What changed
 
-**Choose the kinds to embed.** `DocKG(index_kinds=...)` takes the node kinds
-to embed, for example `("chunk", "section")`. Embedding, the index build and
-the prune after an update all use the same list. Without the argument every
-kind is embedded, as before. The `dockg` commands already had `--index-kind`;
-this gives a program that calls `DocKG` directly the same choice.
+**The whole text is embedded.** A longer text is now embedded in overlapping
+windows of 1,024 characters, and the window vectors are pooled into one vector
+for the node. In a five-verse King James Bible build, about 18% of the chunks
+were long enough to be cut before. A text that fits in one window gets the
+same vector as before.
 
-On a store built for the Pepys diary, embedding chunks only cut the vectors
-from 58,774 to 24,379 and the file from 100 MB to 41 MB. A search that filters
-by kind returned the same results from both stores.
+**One chunk per hadith.** `HadithChunker` makes each report one chunk, whatever
+its length, and records the collection and report number as the chunk's
+address. A document whose paragraphs open with a bold citation such as
+`**Bukhari 12**` is detected automatically, and `--chunk-strategy hadith`
+forces it. Citations may carry a lettered number (`402b`), several numbers
+(`272, 273`) or a run (`5709-5712`).
 
-A search with no kind filter is different on a store built this way. It can
-no longer start from a topic, entity or keyword, so it starts from passages
-only and returns different results. Leave the argument out if you rely on
-that.
+**Unchanged snapshots are skipped.** With kgmodule-utils 0.41, `dockg snapshot
+save` does not write a new snapshot when nothing changed. It now says so
+instead of printing a path.
 
 ## Upgrading
 
-Upgrade with `uv tool upgrade doc-kg` or `pip install -U doc-kg`. Nothing
-changes unless you pass `index_kinds`. No index needs a rebuild.
+Upgrade with `uv tool upgrade doc-kg` or `pip install -U doc-kg`. Existing
+indexes keep working. If a corpus has passages over 1,024 characters, rebuild
+its index in full with `dockg build` to get the new vectors. A hadith
+collection also needs a full rebuild to be chunked by report.
 
 ---
 

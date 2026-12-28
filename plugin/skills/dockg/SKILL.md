@@ -20,7 +20,7 @@ poetry add doc-kg
 
 Adds to `pyproject.toml`:
 ```toml
-doc-kg = "^0.34.0"
+doc-kg = "^0.35.0"
 ```
 
 There is no `[mcp]` extra: the `mcp` package is a core dependency, so
@@ -145,6 +145,14 @@ dockg pack "covenant and sacrifice"
 ### Verse Chunk Metadata
 
 Verse chunks carry five extra fields: `content_type="verse"`, `book`, `chapter`, `verse_start`, `verse_end`.
+
+## Hadith Collections
+
+A document whose paragraphs open with a bold citation, such as `**Bukhari 12**`,
+is detected automatically and chunked one report per chunk, never split.
+`--chunk-strategy hadith` forces it. Each chunk carries
+`content_type="hadith"`, `book` (the collection), `verse_start` and `verse_end`
+(the report number, or the first and last of a combined citation).
 
 ## Large Corpus Tips (>100K nodes)
 

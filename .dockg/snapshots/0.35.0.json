@@ -1,0 +1,127 @@
+{
+  "key": "0.35.0",
+  "branch": "claude/project-thread-8tqxna",
+  "timestamp": "2026-12-28T22:55:50.191888+00:00",
+  "version": "0.35.0",
+  "subject": "repo:doc-kg",
+  "tool": "doc-kg",
+  "tool_version": "0.35.0",
+  "tree_hash": "311cab07abab1310e124bec9b959a678d1f7de78",
+  "metrics": {
+    "db_path": ".dockg/graph.sqlite",
+    "total_nodes": 4520,
+    "total_edges": 33901,
+    "node_counts": {
+      "chunk": 986,
+      "document": 43,
+      "entity": 1118,
+      "keyword": 1071,
+      "section": 635,
+      "topic": 667
+    },
+    "edge_counts": {
+      "CONTAINS": 1621,
+      "CO_OCCURS_WITH": 20494,
+      "HAS_KEYWORD": 3943,
+      "HAS_TOPIC": 1010,
+      "MENTIONS_ENTITY": 4307,
+      "NEXT": 344,
+      "REFERENCES": 23,
+      "SIMILAR_TO": 2159
+    },
+    "meaningful_nodes": 4477,
+    "coverage_score": 0.9841108857336037,
+    "issues_count": 0,
+    "complexity_median": 26.0
+  },
+  "hotspots": [
+    {
+      "id": "chunk:docs/ingestion.md:0001",
+      "file_path": "docs/ingestion.md",
+      "label": "Pipeline Overview",
+      "references": 0,
+      "semantic_links": 34,
+      "total_links": 34
+    },
+    {
+      "id": "chunk:docs/ingestion.md:0017",
+      "file_path": "docs/ingestion.md",
+      "label": "Architecture",
+      "references": 0,
+      "semantic_links": 32,
+      "total_links": 32
+    },
+    {
+      "id": "chunk:CHANGELOG.md:0264",
+      "file_path": "CHANGELOG.md",
+      "label": "Added",
+      "references": 0,
+      "semantic_links": 29,
+      "total_links": 29
+    },
+    {
+      "id": "chunk:CHANGELOG.md:0236",
+      "file_path": "CHANGELOG.md",
+      "label": "Changed",
+      "references": 0,
+      "semantic_links": 28,
+      "total_links": 28
+    },
+    {
+      "id": "chunk:analysis/doc_kg_analysis_20260420.md:0014",
+      "file_path": "analysis/doc_kg_analysis_20260420.md",
+      "label": "Docstring Coverage",
+      "references": 0,
+      "semantic_links": 26,
+      "total_links": 27
+    },
+    {
+      "id": "chunk:analysis/doc_kg_analysis_20260314.md:0003",
+      "file_path": "analysis/doc_kg_analysis_20260314.md",
+      "label": "Hot Chunks",
+      "references": 0,
+      "semantic_links": 26,
+      "total_links": 26
+    },
+    {
+      "id": "chunk:analysis/doc_kg_analysis_20260420.md:0030",
+      "file_path": "analysis/doc_kg_analysis_20260420.md",
+      "label": "Data Persistence Storage Database",
+      "references": 0,
+      "semantic_links": 24,
+      "total_links": 24
+    },
+    {
+      "id": "chunk:docs/CLI.md:0004",
+      "file_path": "docs/CLI.md",
+      "label": "`dockg build` \u2014 Full pipeline",
+      "references": 0,
+      "semantic_links": 24,
+      "total_links": 24
+    },
+    {
+      "id": "chunk:analysis/doc_kg_analysis_20260420.md:0032",
+      "file_path": "analysis/doc_kg_analysis_20260420.md",
+      "label": "Graph Traversal Node Edge",
+      "references": 0,
+      "semantic_links": 22,
+      "total_links": 23
+    },
+    {
+      "id": "chunk:analysis/doc_kg_analysis_20260314.md:0002",
+      "file_path": "analysis/doc_kg_analysis_20260314.md",
+      "label": "Top Documents By Chunk Count",
+      "references": 0,
+      "semantic_links": 22,
+      "total_links": 22
+    }
+  ],
+  "issues": [],
+  "vs_previous": null,
+  "vs_baseline": {
+    "nodes": 2553,
+    "edges": 22212,
+    "coverage_delta": 0.0992311606476931,
+    "issues_delta": 0
+  }
+}
