@@ -4,8 +4,10 @@ import json
 
 import pytest
 
+from doc_kg.embedder_worker import CorpusEmbedder
 from doc_kg.index import (
     INDEX_TEXT_CHARS,
+    SemanticIndex,
     _build_index_text,
     _build_index_texts,
     _embed_index_nodes,
@@ -107,3 +109,36 @@ def test_pool_cache_windows_merges_rows_by_id(tmp_path):
     assert out[2]["text"] == "b0"
     assert out[2]["vector"] == pytest.approx([2**-0.5, 2**-0.5])
     assert out[1]["vector"] == [1.0, 0.0]
+
+
+def test_json_cache_build_has_one_vector_per_long_node(tmp_path, monkeypatch):
+    """The path ``dockg build`` takes: embed to a JSON cache, then index it."""
+
+    class FakeEmbedder:
+        model_name = "fake"
+        dim = 2
+
+    class FakeStore:
+        def iter_nodes(self, *, kinds=None, batch_size=512):
+            yield [_node("short one", "a"), _node(LONG, "b"), _node("short two", "c")]
+
+        def query_nodes(self, *, kinds=None):
+            return next(self.iter_nodes())
+
+    monkeypatch.setattr(
+        CorpusEmbedder,
+        "_embed_sequential",
+        lambda self, texts: [[0.0, 1.0] if "word1199" in t else [1.0, 0.0] for t in texts],
+    )
+    index = SemanticIndex(tmp_path / "vectors.sqlite", embedder=FakeEmbedder())
+    store = FakeStore()
+    path = index.precompute_embeddings(
+        store, tmp_path / "embeddings.json", n_workers=1, device="cpu", quiet=True
+    )
+    cache = CorpusEmbedder.load_cache(path)
+    assert [m["id"] for m in cache.metadata] == ["a", "b", "c"]
+    assert cache.texts[1] == _build_index_text(_node(LONG))
+    assert cache.vectors[1][1] > 0.0  # the tail of the long text reached the vector
+
+    stats = index.build_from_cache(store, path, wipe=True, quiet=True, discover_similar=False)
+    assert stats["indexed_rows"] == 3

@@ -34,7 +34,7 @@ import logging
 import os
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TextIO, cast
@@ -45,6 +45,7 @@ from kg_utils.vector_backend import SqliteVecBackend, VectorBackend
 from rich.console import Console
 
 if TYPE_CHECKING:
+    from doc_kg.embedder_worker import EmbeddingCache
     from doc_kg.store import GraphStore
 
 # Metadata columns DocKG persists per vector (id + these). Filterable in the
@@ -568,10 +569,11 @@ class SemanticIndex:
 
         if not quiet:
             Console().print(
-                f"  nodes    : {len(texts):,} to embed  ({corp_embedder.n_workers} workers)"
+                f"  nodes    : {len({m['id'] for m in metadata}):,} to embed  "
+                f"({corp_embedder.n_workers} workers)"
             )
 
-        cache = corp_embedder.embed(texts, metadata)
+        cache = _pool_embedding_cache(corp_embedder.embed(texts, metadata))
         CorpusEmbedder.save_cache(cache, out)
 
         if not quiet:
@@ -1434,6 +1436,29 @@ def _embed_index_nodes(
         vecs.append(_pool_vectors(flat_vecs[pos : pos + len(windows)]))
         pos += len(windows)
     return texts, vecs
+
+
+def _pool_embedding_cache(cache: EmbeddingCache) -> EmbeddingCache:
+    """Reduce an in-memory embedding cache to one row per node id.
+
+    The counterpart of :func:`_pool_cache_windows` for the JSON cache: rows that
+    share an id are the windows of one long node.
+
+    :param cache: Cache from ``CorpusEmbedder.embed``, one row per window.
+    :return: A cache with each node's first window's text and its pooled vector;
+             *cache* itself when no node has more than one row.
+    """
+    rows_of: dict[str, list[int]] = {}
+    for i, meta in enumerate(cache.metadata):
+        rows_of.setdefault(meta["id"], []).append(i)
+    if len(rows_of) == len(cache.metadata):
+        return cache
+    return replace(
+        cache,
+        texts=[cache.texts[rows[0]] for rows in rows_of.values()],
+        vectors=[_pool_vectors([cache.vectors[i] for i in rows]) for rows in rows_of.values()],
+        metadata=[cache.metadata[rows[0]] for rows in rows_of.values()],
+    )
 
 
 def _pool_cache_windows(path: Path) -> int:
