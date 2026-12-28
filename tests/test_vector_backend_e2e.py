@@ -204,6 +204,30 @@ def test_stats_counts_vectors_at_explicit_path(tmp_path, store):
     assert stats["vector_backend"] == "sqlite-vec"
 
 
+def test_index_kinds_default_embeds_every_kind(tmp_path, store):
+    """Leaving ``index_kinds`` out changes nothing: both kinds are embedded."""
+    kg = _dockg(tmp_path)
+    assert kg.index_kinds is None
+    stats = kg.index.build(store, wipe=True, discover_similar=False, quiet=True)
+    assert stats["indexed_rows"] == 8
+
+
+def test_index_kinds_limits_what_is_embedded(tmp_path, store):
+    """Only the named kinds get vectors, and a kind-filtered search is unchanged."""
+    full = _dockg(tmp_path, vectors_path=tmp_path / "full.sqlite")
+    full.index.build(store, wipe=True, discover_similar=False, quiet=True)
+    want = [h.id for h in full.index.search("the whale", k=4, where="kind = 'chunk'")]
+
+    kg = _dockg(tmp_path, index_kinds=["chunk"])
+    assert kg.index_kinds == ("chunk",)
+    stats = kg.index.build(store, wipe=True, discover_similar=False, quiet=True)
+
+    assert stats["indexed_rows"] == 4
+    hits = kg.index.search("the whale", k=8)
+    assert {h.kind for h in hits} == {"chunk"}
+    assert [h.id for h in kg.index.search("the whale", k=4, where="kind = 'chunk'")] == want
+
+
 # ---------------------------------------------------------------------------
 # DocKG: what was removed
 # ---------------------------------------------------------------------------

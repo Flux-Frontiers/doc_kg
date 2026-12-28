@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `DocKG(index_kinds=...)` names the node kinds to embed. The default embeds
+  every kind, as before. A corpus whose searches filter by kind can leave the
+  other kinds out and write a smaller vector store in less time.
+
 ## [0.33.0] - 2026-12-27
 
 ### Added
