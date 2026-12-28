@@ -57,7 +57,7 @@ Optional flags (the standard set every fleet server takes):
 
 - `--db .dockg/graph.sqlite`
 - `--vectors .dockg/vectors.sqlite`
-- `--model all-mpnet-base-v2`
+- `--model BAAI/bge-small-en-v1.5`
 - `--transport stdio|streamable-http` (with `--host` / `--port` for HTTP)
 - `--manifest` — print the tool list as JSON and exit
 

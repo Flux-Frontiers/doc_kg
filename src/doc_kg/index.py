@@ -34,8 +34,9 @@ import logging
 import os
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+from itertools import groupby
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TextIO, cast
 
@@ -45,6 +46,7 @@ from kg_utils.vector_backend import SqliteVecBackend, VectorBackend
 from rich.console import Console
 
 if TYPE_CHECKING:
+    from doc_kg.embedder_worker import EmbeddingCache
     from doc_kg.store import GraphStore
 
 # Metadata columns DocKG persists per vector (id + these). Filterable in the
@@ -568,10 +570,11 @@ class SemanticIndex:
 
         if not quiet:
             Console().print(
-                f"  nodes    : {len(texts):,} to embed  ({corp_embedder.n_workers} workers)"
+                f"  nodes    : {len({m['id'] for m in metadata}):,} to embed  "
+                f"({corp_embedder.n_workers} workers)"
             )
 
-        cache = corp_embedder.embed(texts, metadata)
+        cache = _pool_embedding_cache(corp_embedder.embed(texts, metadata))
         CorpusEmbedder.save_cache(cache, out)
 
         if not quiet:
@@ -601,7 +604,7 @@ class SemanticIndex:
                     )
         # One row per window: a node whose text exceeds one window is embedded
         # as several rows sharing its id, pooled into one vector afterwards by
-        # ``_pool_cache_windows``.
+        # ``_pool_embedding_cache`` (.json) or ``_pool_cache_windows`` (.jsonl).
         texts: list[str] = []
         metadata: list[dict] = []
         for n in nodes:
@@ -1434,6 +1437,28 @@ def _embed_index_nodes(
         vecs.append(_pool_vectors(flat_vecs[pos : pos + len(windows)]))
         pos += len(windows)
     return texts, vecs
+
+
+def _pool_embedding_cache(cache: EmbeddingCache) -> EmbeddingCache:
+    """Merge the window rows of each long node so every node id has one row.
+
+    The in-memory counterpart of :func:`_pool_cache_windows`. The windows of a
+    node are consecutive; the merged row keeps the first window's text.
+
+    :param cache: Cache with one row per window, in input order.
+    :return: Cache with one row per node.
+    """
+    texts: list[str] = []
+    vectors: list[list[float]] = []
+    metadata: list[dict] = []
+    start = 0
+    for _, group in groupby(cache.metadata, key=lambda m: m["id"]):
+        end = start + sum(1 for _ in group)
+        texts.append(cache.texts[start])
+        vectors.append(_pool_vectors(cache.vectors[start:end]))
+        metadata.append(cache.metadata[start])
+        start = end
+    return replace(cache, texts=texts, vectors=vectors, metadata=metadata)
 
 
 def _pool_cache_windows(path: Path) -> int:

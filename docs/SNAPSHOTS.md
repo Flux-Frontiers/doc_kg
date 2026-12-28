@@ -28,6 +28,10 @@ dockg snapshot save 0.5.1
 
 Automatically detects your current git commit and branch. Creates `.dockg/snapshots/{commit}.json` with full metrics.
 
+With kgmodule-utils 0.41.0 or later, nothing is written when the metrics match
+the last snapshot. The command prints "Unchanged since the last snapshot;
+nothing saved." and the last snapshot stays.
+
 ### List All Snapshots
 ```bash
 dockg snapshot list

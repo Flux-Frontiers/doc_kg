@@ -179,9 +179,9 @@ CLI         MCP server
 
 | Context | Model | Dims | Purpose |
 |---------|-------|------|---------|
-| Core build (`dockg build`) | `all-mpnet-base-v2` | 768 | Strong general-text sentence model |
-| Pipeline embedding | `nomic-ai/nomic-embed-text-v1` | 768 | Asymmetric retrieval with task prefix |
-| Code knowledge graphs | `BAAI/bge-small-en-v1.5` | 384 | Benchmark winner for code + metadata |
+| Core build (`dockg build`) | `BAAI/bge-small-en-v1.5` | 384 | Won the literary and technical retrieval benchmarks |
+| Pipeline embedding | `BAAI/bge-small-en-v1.5` | 384 | Same default as the core build |
+| Code knowledge graphs (PyCodeKG) | `BAAI/bge-small-en-v1.5` | 384 | Same model across the KG packages |
 
 ---
 

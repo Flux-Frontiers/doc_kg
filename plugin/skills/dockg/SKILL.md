@@ -20,7 +20,7 @@ poetry add doc-kg
 
 Adds to `pyproject.toml`:
 ```toml
-doc-kg = "^0.34.0"
+doc-kg = "^0.35.0"
 ```
 
 There is no `[mcp]` extra: the `mcp` package is a core dependency, so
@@ -145,6 +145,10 @@ dockg pack "covenant and sacrifice"
 ### Verse Chunk Metadata
 
 Verse chunks carry five extra fields: `content_type="verse"`, `book`, `chapter`, `verse_start`, `verse_end`.
+
+### Hadith Collections
+
+Files whose paragraphs open with a bold citation, such as `**Bukhari 12**`, are detected automatically and chunked one report per chunk; `--chunk-strategy hadith` forces it. Chunks carry `content_type="hadith"`, `book` (the collection) and `verse_start` / `verse_end` (the report numbers).
 
 ## Large Corpus Tips (>100K nodes)
 
@@ -403,9 +407,9 @@ To pre-download the embedding model for air-gapped or CI environments:
 dockg build docs  # model is cached on first run
 ```
 
-Set `DOCKG_MODEL_DIR` to cache elsewhere:
+Set `KGRAG_MODEL_DIR` to cache elsewhere:
 ```bash
-export DOCKG_MODEL_DIR=/path/to/shared/models
+export KGRAG_MODEL_DIR=/path/to/shared/models
 ```
 
 ## Troubleshooting

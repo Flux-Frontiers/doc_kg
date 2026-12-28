@@ -313,6 +313,36 @@ Each verse chunk node carries the following metadata fields:
 
 ---
 
+## Hadith Collections
+
+A hadith collection is a list of numbered reports, each opened by a bold
+citation:
+
+```
+**Bukhari 1** (Book 1, Hadith 1). Narrated 'Umar ibn al-Khattab: ...
+```
+
+DocKG detects these files automatically, as it does verse files, and
+`HadithChunker` makes each report one chunk, whatever its length. Paragraphs
+that follow a report stay with it until the next citation or heading. Use
+`--chunk-strategy hadith` with `dockg build` or `dockg build-graph` to force it
+for every file.
+
+- **When it applies.** At least three lines, and more than 10% of the non-blank
+  lines that are not headings, open with a bold name and number. The name can
+  be any capitalized text, so a document built from paragraphs such as
+  `**Step 1**` also matches.
+- **Citation numbers.** A number can carry a letter (`402b`), be a list
+  (`272, 273`) or a run (`5709-5712`).
+- **Metadata.** `content_type` is `hadith`, `book` is the collection name, and
+  `verse_start` and `verse_end` are the first and last report numbers. `chapter`
+  is empty.
+
+`dockg pipeline discover-topics` has no `hadith` choice; its default, `auto`,
+detects these files.
+
+---
+
 ## Tips and Troubleshooting
 
 **"My corpus produces very few chunks"**
