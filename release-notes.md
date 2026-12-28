@@ -1,30 +1,32 @@
-# Release Notes -- v0.33.0
+# Release Notes -- v0.34.0
 
-> Released: 2026-12-27
+> Released: 2026-12-28
 
-Keyword search can now look inside a chosen set of chunks. A program that
-limits a search, for example to the diary entries of one month, no longer
-loses its keyword matches when the exact phrase occurs only somewhere else.
+A program that builds an index can now say which kinds of node get a vector.
+A corpus that only ever searches passages no longer has to embed and store
+vectors for its topics, entities and keywords.
 
 ## What changed
 
-**Search inside a set of chunks.** `GraphStore.search_lexical()` takes
-`node_ids`, a set of chunk IDs of any size. DocKG looks for the exact phrase
-first and falls back to any of its words when the phrase is not found. A
-caller that filtered the results afterward could lose everything: the phrase
-was found, but only outside its set, so the fallback never ran. The set now
-applies first. On a journal of 3,803 chunks, a phrase searched in a window of
-380 went from no keyword matches to 36.
+**Choose the kinds to embed.** `DocKG(index_kinds=...)` takes the node kinds
+to embed, for example `("chunk", "section")`. Embedding, the index build and
+the prune after an update all use the same list. Without the argument every
+kind is embedded, as before. The `dockg` commands already had `--index-kind`;
+this gives a program that calls `DocKG` directly the same choice.
 
-**The plugin installs in Codex.** The `dockg` plugin, with its MCP server and
-skill, installs in Codex from the same `flux-frontiers` marketplace as in
-Claude Code.
+On a store built for the Pepys diary, embedding chunks only cut the vectors
+from 58,774 to 24,379 and the file from 100 MB to 41 MB. A search that filters
+by kind returned the same results from both stores.
+
+A search with no kind filter is different on a store built this way. It can
+no longer start from a topic, entity or keyword, so it starts from passages
+only and returns different results. Leave the argument out if you rely on
+that.
 
 ## Upgrading
 
-Upgrade with `uv tool install doc-kg` or `pip install -U doc-kg`. No index
-needs a rebuild, and searches that do not pass `node_ids` return what they did
-before. This version requires `kgmodule-utils` 0.40.0 or later.
+Upgrade with `uv tool upgrade doc-kg` or `pip install -U doc-kg`. Nothing
+changes unless you pass `index_kinds`. No index needs a rebuild.
 
 ---
 
