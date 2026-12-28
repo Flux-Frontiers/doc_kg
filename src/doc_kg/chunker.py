@@ -60,7 +60,13 @@ _VERSE_REF = re.compile(r"^(\d+):(\d+)\s", re.MULTILINE)
 
 # Hadith citation anchor: a bold "<Collection> <number>" opening a paragraph,
 # e.g. "**Bukhari 1** (Book 1, Hadith 1). Narrated 'Umar ibn al-Khattab: ..."
-_HADITH_REF = re.compile(r"^\*\*([A-Z][^*\n]{0,60}?)[ \t]+(\d+)\*\*", re.MULTILINE)
+# Editions also number a report "402b", join reports that share a text as
+# "272, 273", and give a run as "5709-5712"; group 3 holds what follows the
+# first number.
+_HADITH_REF = re.compile(
+    r"^\*\*([A-Z][^*\n]{0,60}?)[ \t]+(\d+)[a-z]?((?:[ \t]*[,\u2013-][ \t]*\d+[a-z]?)*)\*\*",
+    re.MULTILINE,
+)
 
 # Inline hyperlink [text](href)
 _LINK = re.compile(r"\[([^\]]*)\]\(([^)]+)\)")
@@ -879,7 +885,10 @@ class HadithChunker:
     Each hadith chunk carries the standard schema plus ``content_type``
     ``"hadith"``, ``book`` (the collection named in the citation) and
     ``verse_start`` / ``verse_end`` (the report's number), the same address
-    fields the verse chunker fills.
+    fields the verse chunker fills. A citation that covers several numbers,
+    ``**Bukhari 272, 273**`` or ``**Bukhari 5709-5712**``, sets ``verse_start``
+    to the first and ``verse_end`` to the last; a lettered number, ``402b``, is
+    its own report at address 402.
 
     :param min_chunk_chars: Drop preface chunks shorter than this. A report is
                             never dropped.
@@ -933,13 +942,14 @@ class HadithChunker:
                 report = self._span(body, m.start(), end, base, section)
                 if report is None:
                     continue
-                number = int(m.group(2))
+                first = int(m.group(2))
+                rest = re.findall(r"\d+", m.group(3))
                 report.update(
                     content_type="hadith",
                     book=m.group(1).strip(),
                     chapter=None,
-                    verse_start=number,
-                    verse_end=number,
+                    verse_start=first,
+                    verse_end=int(rest[-1]) if rest else first,
                 )
                 chunks.append(report)
         return chunks

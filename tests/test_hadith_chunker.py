@@ -105,3 +105,24 @@ def test_short_front_matter_is_dropped_but_no_report_is():
 
 def test_factory_returns_hadith_chunker():
     assert isinstance(chunker_for("hadith"), HadithChunker)
+
+
+def test_combined_lettered_and_ranged_numbers_are_each_one_report():
+    numbers = ["271", "272, 273", "299, 300, 301", "402", "402b", "403", "5709-5712", "5713"]
+    doc = "## Book\n\n" + "\n\n".join(
+        f"**Bukhari {n}** (Book 1, Hadith 1). Narrated X: the text of report {n}." for n in numbers
+    )
+    chunks = HadithChunker().chunk(doc)
+    assert [(c["verse_start"], c["verse_end"]) for c in chunks] == [
+        (271, 271),
+        (272, 273),
+        (299, 301),
+        (402, 402),
+        (402, 402),
+        (403, 403),
+        (5709, 5712),
+        (5713, 5713),
+    ]
+    assert {c["book"] for c in chunks} == {"Bukhari"}
+    assert [c["text"].split("**")[1] for c in chunks] == [f"Bukhari {n}" for n in numbers]
+    assert all(c["text"].count("**Bukhari") == 1 for c in chunks)

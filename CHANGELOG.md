@@ -14,7 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`content_type` `"hadith"`, `book`, `verse_start`/`verse_end`). A document
   whose paragraphs open with a bold citation such as `**Bukhari 12**` is
   detected automatically, as verse documents are; `--chunk-strategy hadith`
-  forces it.
+  forces it. A citation may carry a lettered number (`402b`), several
+  numbers (`272, 273`) or a run (`5709-5712`); `verse_start` and `verse_end`
+  hold the first and last.
 
 ### Changed
 
