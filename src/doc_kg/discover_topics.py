@@ -191,6 +191,7 @@ def discover_topics(
     # Step 1: Chunk corpus
     # ------------------------------------------------------------------
     from doc_kg.chunker import (  # pylint: disable=import-outside-toplevel
+        HadithChunker,
         SentenceGroupChunker,
         TextChunker,
         VerseChunker,
@@ -212,9 +213,11 @@ def discover_topics(
         except OSError:
             continue
 
-        ck: TextChunker | SentenceGroupChunker | VerseChunker
+        ck: TextChunker | SentenceGroupChunker | VerseChunker | HadithChunker
         if chunk_strategy == "auto" and VerseChunker.is_verse_document(raw_text):
             ck = VerseChunker(verses_per_chunk=sentences_per_chunk)
+        elif chunk_strategy == "auto" and HadithChunker.is_hadith_document(raw_text):
+            ck = HadithChunker()
         elif chunk_strategy == "verse":
             ck = VerseChunker(verses_per_chunk=sentences_per_chunk)
         else:

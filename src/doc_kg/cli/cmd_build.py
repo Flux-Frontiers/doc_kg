@@ -139,13 +139,13 @@ def _parse_topics_prefix(topics_prefix: tuple[str, ...]) -> dict[str, str]:
 )
 @click.option(
     "--chunk-strategy",
-    type=click.Choice(["semantic", "sentence_group", "fixed", "verse"]),
+    type=click.Choice(["semantic", "sentence_group", "fixed", "verse", "hadith"]),
     default="semantic",
     show_default=True,
     help=(
-        "Chunking strategy. 'semantic' (default) auto-detects verse documents "
-        "and switches to the verse chunker automatically. "
-        "Use 'verse' to force verse mode for all files."
+        "Chunking strategy. 'semantic' (default) auto-detects verse and hadith "
+        "documents and switches to their chunker automatically. "
+        "Use 'verse' or 'hadith' to force that mode for all files."
     ),
 )
 @click.option(
@@ -418,13 +418,13 @@ def build(
 )
 @click.option(
     "--chunk-strategy",
-    type=click.Choice(["semantic", "sentence_group", "fixed", "verse"]),
+    type=click.Choice(["semantic", "sentence_group", "fixed", "verse", "hadith"]),
     default="semantic",
     show_default=True,
     help=(
-        "Chunking strategy. 'semantic' (default) auto-detects verse documents "
-        "and switches to the verse chunker automatically. "
-        "Use 'verse' to force verse mode for all files."
+        "Chunking strategy. 'semantic' (default) auto-detects verse and hadith "
+        "documents and switches to their chunker automatically. "
+        "Use 'verse' or 'hadith' to force that mode for all files."
     ),
 )
 @click.option(

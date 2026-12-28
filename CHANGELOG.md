@@ -7,10 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `HadithChunker`: a hadith collection is chunked one report per chunk, never
+  split, with the collection and report number recorded as the chunk's address
+  (`content_type` `"hadith"`, `book`, `verse_start`/`verse_end`). A document
+  whose paragraphs open with a bold citation such as `**Bukhari 12**` is
+  detected automatically, as verse documents are; `--chunk-strategy hadith`
+  forces it.
+
 ### Changed
 
 - `dockg snapshot save` says when nothing changed and nothing was saved, instead
   of printing a path. The skip itself arrives with kgmodule-utils 0.41.
+
+### Fixed
+
+- The whole text of a node is now embedded. Text was cut at 1,024 characters
+  before embedding, so the vector of a longer chunk described only its opening:
+  about 18% of the chunks of a five-verse King James Bible build, and any long
+  report. A longer text is embedded in overlapping 1,024-character windows and
+  the window vectors are pooled into one. Vectors of nodes that fit in one
+  window are unchanged; a corpus with longer chunks needs a full rebuild to
+  pick up the new vectors.
 
 ## [0.34.0] - 2026-12-28
 

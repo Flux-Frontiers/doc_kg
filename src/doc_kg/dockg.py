@@ -76,7 +76,7 @@ class DocNode:
     :param char_end: End character offset
     :param heading_level: Markdown heading level (1–6) for section nodes; None otherwise
     :param text: Raw text content of this node
-    :param content_type: Content kind — ``"prose"``, ``"verse"``, ``"poetry"``,
+    :param content_type: Content kind — ``"prose"``, ``"verse"``, ``"hadith"``, ``"poetry"``,
                          ``"diary"``, or ``None`` for unspecified.
     :param book: Canonical book name for verse content (e.g. ``"Genesis"``).
     :param chapter: Chapter number for verse content.
@@ -390,7 +390,7 @@ def parse_corpus(
     :param extensions: File extensions to include (default: .md, .txt, .rst).
     :param exclude: Extra directory names to skip.
     :param chunk_strategy: ``"semantic"`` (default), ``"sentence_group"``,
-                           ``"fixed"``, or ``"verse"``.
+                           ``"fixed"``, ``"verse"``, or ``"hadith"``.
     :param sentences_per_chunk: Sentences per chunk for the ``sentence_group``
                                 strategy; verses per chunk for ``"verse"``.
     :param chunk_size: Approximate maximum characters per chunk.
@@ -420,6 +420,7 @@ def parse_corpus(
     :return: ``(nodes, edges)`` tuple.
     """
     from doc_kg.chunker import (  # pylint: disable=import-outside-toplevel
+        HadithChunker,
         SentenceGroupChunker,
         TextChunker,
         VerseChunker,
@@ -534,13 +535,16 @@ def parse_corpus(
                 text=raw_text[:512],  # keep first 512 chars as document summary
             )
 
-            # Auto-detect verse documents when strategy is not already "verse"
-            active_chunker: TextChunker | SentenceGroupChunker | VerseChunker
+            # Auto-detect verse and hadith documents, whatever the strategy:
+            # their units (a verse group, a report) must not be cut elsewhere.
+            active_chunker: TextChunker | SentenceGroupChunker | VerseChunker | HadithChunker
             if chunk_strategy != "verse" and VerseChunker.is_verse_document(raw_text):
                 active_chunker = VerseChunker(
                     verses_per_chunk=sentences_per_chunk,
                     min_chunk_chars=30,
                 )
+            elif chunk_strategy != "hadith" and HadithChunker.is_hadith_document(raw_text):
+                active_chunker = HadithChunker()
             else:
                 active_chunker = chunker
 
