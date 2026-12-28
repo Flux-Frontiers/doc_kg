@@ -669,6 +669,11 @@ class DocKG:
                            kept because diary_kg and gutenberg_kg pass it.
                            ``"lancedb"`` raises :exc:`ValueError` naming the
                            removal. ``DOCKG_VECTOR_BACKEND`` is read the same way.
+    :param index_kinds: Node kinds to embed, e.g. ``("chunk", "section")``.
+                        ``None`` (default) embeds every kind the index knows.
+                        Searches that filter by kind never read the other
+                        kinds' vectors, so a corpus served that way can leave
+                        them out. It applies to building and pruning only.
     """
 
     def __init__(
@@ -696,6 +701,7 @@ class DocKG:
         embedder: Embedder | None = None,
         device: str = "auto",
         vector_backend: str | None = None,
+        index_kinds: Iterable[str] | None = None,
     ) -> None:
         self.corpus_root = Path(corpus_root).resolve()
         self.exclude: set[str] = exclude or set()
@@ -709,6 +715,7 @@ class DocKG:
         )
         self.model_name = model
         self.device = device
+        self.index_kinds = tuple(index_kinds) if index_kinds is not None else None
         requested = vector_backend or os.environ.get("DOCKG_VECTOR_BACKEND") or "sqlite-vec"
         if requested.strip().lower() not in _SQLITE_NAMES:
             if requested.strip().lower() in ("lancedb", "lance"):
@@ -797,6 +804,8 @@ class DocKG:
         """Semantic vector index over the sqlite-vec store (lazy)."""
         if self._index is None:
             self._index = SemanticIndex(self.vectors_path, embedder=self.embedder)
+            if self.index_kinds is not None:
+                self._index.index_kinds = self.index_kinds
         return self._index
 
     # ------------------------------------------------------------------
