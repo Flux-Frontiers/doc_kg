@@ -149,6 +149,9 @@ def save_snapshot(
     )
 
     snapshot_file = mgr.save_snapshot(snapshot_obj)
+    if snapshot_file is None:
+        click.echo("Unchanged since the last snapshot; nothing saved.")
+        return
     click.echo(f"Snapshot saved: {snapshot_file}")
     click.echo(f"  Key:       {snapshot_obj.key}")
     click.echo(f"  Timestamp: {snapshot_obj.timestamp}")

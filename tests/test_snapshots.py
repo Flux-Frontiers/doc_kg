@@ -264,11 +264,11 @@ def test_snapshot_manager_creation(snapshot_dir: Path) -> None:
 
 
 def test_snapshot_manager_creates_directory(tmp_path: Path) -> None:
-    """Test SnapshotManager creates directory if missing."""
+    """Saving a snapshot creates the directory if it is missing."""
     snapshots_path = tmp_path / "new_snapshots"
     assert not snapshots_path.exists()
-    SnapshotManager(snapshots_path)
-    assert snapshots_path.exists()
+    mgr = SnapshotManager(snapshots_path)
+    mgr.save_snapshot(_make_dockg_snapshot("first", "2026-01-01T00:00:00+00:00"))
     assert snapshots_path.is_dir()
 
 
@@ -762,9 +762,9 @@ def test_get_baseline_empty_manifest_returns_none(snapshot_dir: Path) -> None:
 def test_get_baseline_returns_oldest_out_of_order(snapshot_dir: Path) -> None:
     """get_baseline returns oldest even when saved out of order."""
     mgr = SnapshotManager(snapshot_dir)
-    s1 = _make_dockg_snapshot("oldest", "2025-01-01T00:00:00+00:00")
-    s2 = _make_dockg_snapshot("middle", "2026-01-01T00:00:00+00:00")
-    s3 = _make_dockg_snapshot("newest", "2026-03-01T00:00:00+00:00")
+    s1 = _make_dockg_snapshot("oldest", "2025-01-01T00:00:00+00:00", nodes=1)
+    s2 = _make_dockg_snapshot("middle", "2026-01-01T00:00:00+00:00", nodes=2)
+    s3 = _make_dockg_snapshot("newest", "2026-03-01T00:00:00+00:00", nodes=3)
     for s in (s2, s3, s1):  # out of order
         mgr.save_snapshot(s)
 
