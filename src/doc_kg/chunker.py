@@ -58,6 +58,10 @@ _HEADING = re.compile(r"^(#{1,6})\s+(.+)$", re.MULTILINE)
 # Verse reference anchor: chapter:verse at the start of a line (e.g. "1:1 ", "12:31 ")
 _VERSE_REF = re.compile(r"^(\d+):(\d+)\s", re.MULTILINE)
 
+# Hadith citation anchor: a bold "<Collection> <number>" opening a paragraph,
+# e.g. "**Bukhari 1** (Book 1, Hadith 1). Narrated 'Umar ibn al-Khattab: ..."
+_HADITH_REF = re.compile(r"^\*\*([A-Z][^*\n]{0,60}?)[ \t]+(\d+)\*\*", re.MULTILINE)
+
 # Inline hyperlink [text](href)
 _LINK = re.compile(r"\[([^\]]*)\]\(([^)]+)\)")
 
@@ -855,19 +859,133 @@ def _plain_verse_fallback(text: str, min_chunk_chars: int) -> list[dict]:
 
 
 # ---------------------------------------------------------------------------
+# Hadith chunker (collections of numbered reports, each opened by a citation)
+# ---------------------------------------------------------------------------
+
+
+class HadithChunker:
+    """Chunker for hadith collections: one report per chunk, never split.
+
+    Recognises paragraphs that open with a bold citation, ``**Bukhari 12**``,
+    and makes each report one chunk: the citation, the text, and any paragraphs
+    that follow it (a compiler's note, for instance) up to the next citation or
+    heading. A report is the unit a reader cites and a search must return, so
+    it is kept whole whatever its length; the index embeds a long chunk in
+    windows, so none of it is lost to the embedder's input limit.
+
+    Text between a heading and its first report (a chapter preface) becomes a
+    chunk of its own, with no hadith address.
+
+    Each hadith chunk carries the standard schema plus ``content_type``
+    ``"hadith"``, ``book`` (the collection named in the citation) and
+    ``verse_start`` / ``verse_end`` (the report's number), the same address
+    fields the verse chunker fills.
+
+    :param min_chunk_chars: Drop preface chunks shorter than this. A report is
+                            never dropped.
+    """
+
+    HADITH_DETECTION_THRESHOLD = 0.10  # fraction of non-blank lines that must open a report
+    MIN_REPORTS = 3
+
+    def __init__(self, *, min_chunk_chars: int = 50) -> None:
+        self.min_chunk_chars = min_chunk_chars
+
+    @staticmethod
+    def is_hadith_document(text: str) -> bool:
+        """Return ``True`` if *text* looks like a hadith collection.
+
+        Heuristic: at least three lines, and more than 10 % of the non-blank
+        lines that are not headings, open with a ``**Collection N**`` citation.
+
+        :param text: Raw document text.
+        :return: ``True`` if the document is a collection of cited reports.
+        """
+        body = [ln for ln in text.splitlines() if ln.strip() and not ln.startswith("#")]
+        if not body:
+            return False
+        reports = sum(1 for ln in body if _HADITH_REF.match(ln))
+        return (
+            reports >= HadithChunker.MIN_REPORTS
+            and reports / len(body) > HadithChunker.HADITH_DETECTION_THRESHOLD
+        )
+
+    def chunk(self, text: str, *, file_path: str = "") -> list[dict]:
+        """Chunk *text* into one chunk per report.
+
+        :param text: Raw document text.
+        :param file_path: Corpus-relative path (unused here but kept for API parity).
+        :return: List of chunk dicts, in document order.
+        """
+        chunks: list[dict] = []
+        for section in _split_by_headings(text):
+            body = section["text"]
+            base = section["char_start"]
+            matches = list(_HADITH_REF.finditer(body))
+            preface_end = matches[0].start() if matches else len(body)
+
+            preface = self._span(body, 0, preface_end, base, section)
+            if preface is not None and len(preface["text"]) >= self.min_chunk_chars:
+                chunks.append(preface)
+
+            for idx, m in enumerate(matches):
+                end = matches[idx + 1].start() if idx + 1 < len(matches) else len(body)
+                report = self._span(body, m.start(), end, base, section)
+                if report is None:
+                    continue
+                number = int(m.group(2))
+                report.update(
+                    content_type="hadith",
+                    book=m.group(1).strip(),
+                    chapter=None,
+                    verse_start=number,
+                    verse_end=number,
+                )
+                chunks.append(report)
+        return chunks
+
+    @staticmethod
+    def _span(body: str, start: int, end: int, base: int, section: dict) -> dict | None:
+        """Build a chunk dict for ``body[start:end]``, trimmed of outer whitespace.
+
+        :param body: Text of the section, without its heading line.
+        :param start: Start offset within *body*.
+        :param end: End offset within *body*.
+        :param base: Offset of *body* in the source file.
+        :param section: The section dict from ``_split_by_headings``.
+        :return: The chunk dict, or ``None`` if the span is blank.
+        """
+        raw = body[start:end]
+        stripped = raw.strip()
+        if not stripped:
+            return None
+        lead = len(raw) - len(raw.lstrip())
+        char_start = base + start + lead
+        return {
+            "text": stripped,
+            "section_title": section["title"],
+            "section_level": section["level"],
+            "char_start": char_start,
+            "char_end": char_start + len(stripped),
+            "references": _extract_links(stripped),
+        }
+
+
+# ---------------------------------------------------------------------------
 # Chunker factory
 # ---------------------------------------------------------------------------
 
 
 def chunker_for(
-    strategy: Literal["semantic", "sentence_group", "fixed", "verse"] = "semantic",
+    strategy: Literal["semantic", "sentence_group", "fixed", "verse", "hadith"] = "semantic",
     **kwargs,
-) -> TextChunker | SentenceGroupChunker | VerseChunker:
+) -> TextChunker | SentenceGroupChunker | VerseChunker | HadithChunker:
     """Factory: create the appropriate chunker for *strategy*.
 
     :param strategy: ``"semantic"`` (embedding-based), ``"sentence_group"``
-                     (fixed N sentences), ``"fixed"`` (size-based), or
-                     ``"verse"`` (verse-anchor structured documents).
+                     (fixed N sentences), ``"fixed"`` (size-based),
+                     ``"verse"`` (verse-anchor structured documents), or
+                     ``"hadith"`` (one cited report per chunk).
     :param kwargs: Forwarded to the chosen chunker's ``__init__``.
     :return: A chunker instance.
     """
@@ -881,6 +999,8 @@ def chunker_for(
             verses_per_chunk=kwargs.get("sentences_per_chunk", 5),
             min_chunk_chars=kwargs.get("min_chunk_chars", 30),
         )
+    if strategy == "hadith":
+        return HadithChunker(min_chunk_chars=kwargs.get("min_chunk_chars", 50))
     # "semantic" and "fixed" both use TextChunker; "fixed" just omits the embedder
     return TextChunker(
         chunk_size=kwargs.get("chunk_size", 512),

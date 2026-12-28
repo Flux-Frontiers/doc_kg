@@ -38,7 +38,7 @@ class SourceProvenance:
     :param section_title: Enclosing Markdown section title, if any.
     :param section_level: Heading level (1-6), or ``None``.
     :param chunk_index: Zero-based position of this chunk within its document.
-    :param content_type: Content kind — ``"prose"``, ``"verse"``, ``"poetry"``,
+    :param content_type: Content kind — ``"prose"``, ``"verse"``, ``"hadith"``, ``"poetry"``,
                          ``"diary"``, or ``None`` for unspecified.
     :param book: Canonical book name for verse content (e.g. ``"Genesis"``).
     :param chapter: Chapter number for verse content.

@@ -332,7 +332,6 @@ class SemanticIndex:
                 kinds=list(self.index_kinds), batch_size=encode_batch_size
             ):
                 batches += 1
-                enc_texts = [_build_index_text(n) for n in enc_nodes]
                 t_embed0 = time.perf_counter()
                 embedder_any: Any = self.embedder
                 # Hard-cap the encode sub-batch at 128 from row 0: transformer
@@ -341,14 +340,21 @@ class SemanticIndex:
                 # OOMs / stalls MPS.  Throughput is flat above ~128 on CPU/MPS, so
                 # the cap costs nothing and protects even an explicit large override.
                 eff_batch = eff_encode_batch
-                enc_vecs: list[list[float]] = []
-                for i in range(0, len(enc_texts), eff_batch):
-                    sub = enc_texts[i : i + eff_batch]
-                    try:
-                        sub_vecs = embedder_any.embed_texts(sub, eff_batch)
-                    except TypeError:
-                        sub_vecs = self.embedder.embed_texts(sub)
-                    enc_vecs.extend(sub_vecs)
+
+                def _embed_capped(
+                    texts: list[str], _batch: int = eff_batch, _emb: Any = embedder_any
+                ) -> list[list[float]]:
+                    out_vecs: list[list[float]] = []
+                    for i in range(0, len(texts), _batch):
+                        sub = texts[i : i + _batch]
+                        try:
+                            sub_vecs = _emb.embed_texts(sub, _batch)
+                        except TypeError:
+                            sub_vecs = _emb.embed_texts(sub)
+                        out_vecs.extend(sub_vecs)
+                    return out_vecs
+
+                enc_texts, enc_vecs = _embed_index_nodes(_embed_capped, enc_nodes)
                 window_embed_s += time.perf_counter() - t_embed0
                 window_rows += len(enc_nodes)
 
@@ -593,17 +599,23 @@ class SemanticIndex:
                         f"  incremental: {before - len(nodes):,} already vectorized, "
                         f"{len(nodes):,} new to embed"
                     )
-        texts = [_build_index_text(n) for n in nodes]
-        metadata = [
-            {
-                "id": n["id"],
-                "kind": n["kind"],
-                "name": n["name"],
-                "title": n.get("title") or "",
-                "file_path": n.get("file_path") or "",
-            }
-            for n in nodes
-        ]
+        # One row per window: a node whose text exceeds one window is embedded
+        # as several rows sharing its id, pooled into one vector afterwards by
+        # ``_pool_cache_windows``.
+        texts: list[str] = []
+        metadata: list[dict] = []
+        for n in nodes:
+            for window in _build_index_texts(n):
+                texts.append(window)
+                metadata.append(
+                    {
+                        "id": n["id"],
+                        "kind": n["kind"],
+                        "name": n["name"],
+                        "title": n.get("title") or "",
+                        "file_path": n.get("file_path") or "",
+                    }
+                )
         return texts, metadata
 
     def _precompute_embeddings_parallel_stream(
@@ -642,15 +654,18 @@ class SemanticIndex:
 
         if not quiet:
             Console().print(
-                f"  nodes    : {len(texts):,} to embed  "
+                f"  nodes    : {len({m['id'] for m in metadata}):,} to embed  "
                 f"({corp_embedder.n_workers} workers, streaming JSONL)"
             )
 
         corp_embedder.embed_to_cache(texts, metadata, out_path=out)
+        n_vectors = len(texts)
+        if len({m["id"] for m in metadata}) < len(metadata):
+            n_vectors = _pool_cache_windows(out)
 
         if not quiet:
             size_mb = out.stat().st_size / 1_048_576
-            Console().print(f"  cache    : {out}  ({len(texts):,} vectors, {size_mb:,.0f} MB)")
+            Console().print(f"  cache    : {out}  ({n_vectors:,} vectors, {size_mb:,.0f} MB)")
 
         return out
 
@@ -729,12 +744,15 @@ class SemanticIndex:
                 for enc_nodes in store.iter_nodes(
                     kinds=list(self.index_kinds), batch_size=max(1, int(batch_size))
                 ):
-                    texts = [_build_index_text(n) for n in enc_nodes]
                     embedder_any: Any = self.embedder
-                    try:
-                        vecs = embedder_any.embed_texts(texts, batch_size)
-                    except TypeError:
-                        vecs = self.embedder.embed_texts(texts)
+
+                    def _embed_stream(texts: list[str], _emb: Any = embedder_any) -> list:
+                        try:
+                            return _emb.embed_texts(texts, batch_size)
+                        except TypeError:
+                            return _emb.embed_texts(texts)
+
+                    texts, vecs = _embed_index_nodes(_embed_stream, enc_nodes)
 
                     for n, text, vec in zip(enc_nodes, texts, vecs):
                         row = {
@@ -1301,12 +1319,55 @@ def sqlite_backend(vectors_path: str | Path, *, dim: int, dtype: str = "float") 
 # ---------------------------------------------------------------------------
 
 
-def _build_index_text(n: dict) -> str:
-    """Build the canonical text document used for embedding a node.
+# A node's text is embedded in windows of this many characters. The embedder
+# reads a bounded number of tokens, so a longer text handed over whole would be
+# cut off silently; the windows overlap so no sentence is lost at a boundary.
+INDEX_TEXT_CHARS = 1024
+INDEX_TEXT_OVERLAP = 128
+
+
+def _text_windows(
+    text: str, size: int = INDEX_TEXT_CHARS, overlap: int = INDEX_TEXT_OVERLAP
+) -> list[str]:
+    """Split *text* into overlapping windows of at most *size* characters.
+
+    A text that fits in one window is returned unchanged, so its embedding is
+    what it always was. A longer one is cut at whitespace, never inside a word.
+
+    :param text: The text to window.
+    :param size: Maximum characters per window.
+    :param overlap: Characters each window repeats from the end of the last.
+    :return: The windows, in order; one element when *text* fits.
+    """
+    text = text.strip()
+    if len(text) <= size:
+        return [text]
+    windows: list[str] = []
+    start = 0
+    while start < len(text):
+        end = min(start + size, len(text))
+        if end < len(text):
+            cut = text.rfind(" ", start + size // 2, end)
+            if cut > start:
+                end = cut
+        windows.append(text[start:end].strip())
+        if end >= len(text):
+            break
+        back = text.find(" ", max(start + 1, end - overlap), end)
+        start = back + 1 if back != -1 else end
+    return [w for w in windows if w]
+
+
+def _build_index_texts(n: dict) -> list[str]:
+    """Build the text documents used for embedding a node, one per window.
+
+    Every window carries the node's header (kind, title, file), so each is
+    embedded in the same context. A node whose text fits in one window yields
+    one document.
 
     :param n: Node dict with keys ``kind``, ``name``, ``title``, ``file_path``,
               ``char_start``, and optionally ``text``.
-    :return: Newline-joined string suitable for embedding.
+    :return: Newline-joined strings suitable for embedding, in window order.
     """
     parts = [f"KIND: {n['kind']}"]
     if n.get("title"):
@@ -1315,9 +1376,101 @@ def _build_index_text(n: dict) -> str:
         parts.append(f"NAME: {n['name']}")
     if n.get("file_path"):
         parts.append(f"FILE: {n['file_path']}")
-    if n.get("text"):
-        parts.append("TEXT:\n" + n["text"].strip()[:1024])
-    return "\n".join(parts)
+    header = "\n".join(parts)
+    if not n.get("text"):
+        return [header]
+    return [f"{header}\nTEXT:\n{window}" for window in _text_windows(n["text"])]
+
+
+def _build_index_text(n: dict) -> str:
+    """Build the first (for most nodes, the only) embedding document of a node.
+
+    :param n: Node dict, as for :func:`_build_index_texts`.
+    :return: Newline-joined string suitable for embedding.
+    """
+    return _build_index_texts(n)[0]
+
+
+def _pool_vectors(vecs: Sequence[Sequence[float]]) -> list[float]:
+    """Combine the window vectors of one node into a single vector.
+
+    The mean direction, rescaled to the mean length of the inputs, so a pooled
+    vector is on the same scale as an unpooled one (unit length when the
+    embedder normalises).
+
+    :param vecs: One vector per window; at least one.
+    :return: The pooled vector.
+    """
+    if len(vecs) == 1:
+        return list(vecs[0])
+    import numpy as np  # pylint: disable=import-outside-toplevel
+
+    arr = np.asarray(vecs, dtype=np.float64)
+    mean = arr.mean(axis=0)
+    norm = float(np.linalg.norm(mean))
+    if norm > 0.0:
+        mean = mean * (float(np.linalg.norm(arr, axis=1).mean()) / norm)
+    return [float(x) for x in mean]
+
+
+def _embed_index_nodes(
+    embed: Callable[[list[str]], Sequence[Sequence[float]]], nodes: Sequence[dict]
+) -> tuple[list[str], list[list[float]]]:
+    """Embed *nodes*, covering the whole text of each.
+
+    :param embed: Maps a list of texts to their vectors, in order.
+    :param nodes: Node dicts, as for :func:`_build_index_texts`.
+    :return: ``(texts, vectors)`` aligned with *nodes*: each node's first
+             embedding document, and its vector pooled over all its windows.
+    """
+    per_node = [_build_index_texts(n) for n in nodes]
+    flat = [window for windows in per_node for window in windows]
+    flat_vecs = embed(flat) if flat else []
+    texts: list[str] = []
+    vecs: list[list[float]] = []
+    pos = 0
+    for windows in per_node:
+        texts.append(windows[0])
+        vecs.append(_pool_vectors(flat_vecs[pos : pos + len(windows)]))
+        pos += len(windows)
+    return texts, vecs
+
+
+def _pool_cache_windows(path: Path) -> int:
+    """Rewrite a JSONL embedding cache so each node id has exactly one row.
+
+    The multi-process embedder writes one row per window, in input order. Rows
+    that share an id are the windows of one long node: they are replaced by a
+    single row holding the pooled vector and the first window's text.
+
+    :param path: The cache written by ``CorpusEmbedder.embed_to_cache``.
+    :return: Number of vector rows after pooling.
+    """
+    header: str | None = None
+    order: list[str] = []
+    rows: dict[str, dict] = {}
+    windows: dict[str, list[list[float]]] = {}
+    with _open_text_auto(path, "rt") as f:
+        for line in f:
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if "__meta__" in row:
+                header = line if line.endswith("\n") else line + "\n"
+                continue
+            node_id = row["id"]
+            if node_id not in rows:
+                rows[node_id] = row
+                order.append(node_id)
+            windows.setdefault(node_id, []).append(row["vector"])
+    with _open_text_auto(path, "wt") as f:
+        if header is not None:
+            f.write(header)
+        for node_id in order:
+            row = rows[node_id]
+            row["vector"] = _pool_vectors(windows[node_id])
+            f.write(json.dumps(row, ensure_ascii=False, separators=(",", ":")) + "\n")
+    return len(order)
 
 
 def _extract_distance(row: dict, fallback_rank: int) -> float:
