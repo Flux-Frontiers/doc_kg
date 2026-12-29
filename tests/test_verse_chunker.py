@@ -304,3 +304,40 @@ class TestTOCSkipping:
         assert len(chunks) >= 1
         combined = " ".join(c["text"] for c in chunks)
         assert "In the beginning" in combined
+
+
+class TestUnnumberedText:
+    """Text with no verse numbers in a verse document is chunked as prose."""
+
+    PROLOGUE = (
+        "This Jesus was the son of Sirach, and lived in the latter times. "
+        "He gathered many grave and short sentences of wise men."
+    )
+    PRAYER = (
+        "O Lord, Almighty God of our fathers, hear the prayer of thy servant. "
+        "I have sinned above the number of the sands of the sea."
+    )
+    TEXT = f"{GENESIS_1}\n## Sirach\n\n{PROLOGUE}\n\n1:1 All wisdom cometh from the Lord.\n\n## The Prayer\n\n{PRAYER}\n"
+
+    def _section(self, title):
+        chunks = VerseChunker().chunk(self.TEXT)
+        return [c for c in chunks if c["section_title"] == title]
+
+    def test_section_without_verses_is_kept(self):
+        chunks = self._section("The Prayer")
+        assert " ".join(c["text"] for c in chunks) == self.PRAYER
+        assert all("content_type" not in c for c in chunks)
+
+    def test_text_before_the_first_verse_is_kept(self):
+        first, *rest = self._section("Sirach")
+        assert first["text"] == self.PROLOGUE
+        assert [(c["chapter"], c["verse_start"]) for c in rest] == [(1, 1)]
+
+    def test_offsets_point_at_the_source(self):
+        for title, text in (("Sirach", self.PROLOGUE), ("The Prayer", self.PRAYER)):
+            c = self._section(title)[0]
+            assert self.TEXT[c["char_start"] : c["char_end"]].strip() == text
+
+    def test_subtitle_is_not_a_chunk(self):
+        text = GENESIS_1.replace("Genesis\n", "Genesis\n\nor The Beginning\n", 1)
+        assert all(c["content_type"] == "verse" for c in VerseChunker().chunk(text))
