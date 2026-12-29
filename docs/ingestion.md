@@ -74,7 +74,7 @@ The standard ingestion path. Parses a corpus into a hybrid SQLite + sqlite-vec k
 │                                                             │
 │  1. Read all nodes from SQLite                              │
 │  2. Batch-embed via SentenceTransformerEmbedder             │
-│     Model: all-mpnet-base-v2 (768-dim)                      │
+│     Model: bge-small-en-v1.5 (384-dim)                      │
 │  3. Write vectors to the sqlite-vec store                   │
 │  4. SIMILAR_TO edge discovery:                              │
 │     - k-NN search per chunk                                 │
@@ -137,7 +137,7 @@ dockg build docs --update
 # With custom options
 dockg build docs \
     --chunk-size 512 \
-    --model all-mpnet-base-v2 \
+    --model BAAI/bge-small-en-v1.5 \
     --enable-topics --enable-entities --enable-keywords \
     --topics-file custom_topics.yaml \
     --exclude-dir archive --exclude-dir vendor
@@ -147,10 +147,9 @@ dockg build docs \
 
 | Model | Dims | Context | Notes |
 |-------|------|---------|-------|
-| `all-mpnet-base-v2` | 768 | General text | Default for core build |
-| `BAAI/bge-small-en-v1.5` | 384 | Code + metadata | Canonical for CodeKG |
+| `BAAI/bge-small-en-v1.5` | 384 | General text, code, metadata | Default; PyCodeKG uses it too |
 
-Override via `--model` or `DOCKG_MODEL` environment variable.
+Override with `--model`.
 
 ---
 
@@ -260,11 +259,11 @@ Deep NLP transformation pipeline inspired by diary_kg. Implements a 5-phase tran
 │  EMBEDDING              │  │  (manifold.py)                 │
 │  (embedder_worker.py)   │  │                                │
 │                         │  │  • PCA elbow (90/95/99%)       │
-│  • nomic-embed-text-v1  │  │  • Participation Ratio         │
-│    (768-d, asymmetric)  │  │  • TwoNN intrinsic dim         │
-│  • search_document:     │  │  • MRL truncation quality      │
-│    task prefix           │  │    (MRR@10 at 32/64/128/      │
-│  • Spawn-safe workers   │  │     256/512/768 dims)          │
+│  • bge-small-en-v1.5    │  │  • Participation Ratio         │
+│    (384-d) by default   │  │  • TwoNN intrinsic dim         │
+│  • nomic-ai/ models get │  │  • MRL truncation quality      │
+│    a task prefix        │  │    (MRR@10 at 32/64/128/      │
+│  • Spawn-safe workers   │  │     256/384 dims)              │
 │  • JSON cache output    │  │                                │
 │  • Temporal sampling    │  │  Input: embeddings.json        │
 │                         │  │  Output: ManifoldReport        │
@@ -319,9 +318,10 @@ dockg pipeline manifold --cache .dockg/pipeline/embeddings.json --max-pca 128
 
 | Model | Dims | Task Prefix | Context |
 |-------|------|-------------|---------|
-| `nomic-ai/nomic-embed-text-v1` | 768 | `search_document: <text>` | Pipeline default — asymmetric retrieval, matches diary_kg |
+| `BAAI/bge-small-en-v1.5` | 384 | None | Pipeline default, the same model as the core build |
 
-Override via `--model` on any pipeline command.
+Override with `--model`. A model whose name contains `nomic-ai/` gets the
+`search_document: ` prefix on every text.
 
 ### Sampling Strategies
 
@@ -365,27 +365,28 @@ Phase 1 caches extracted NLP features per-file using pickle:
 
 ### Manifold Report
 
+This repo's `docs/` folder, a very small corpus:
+
 ```
 Manifold Analysis Report
 ========================================
-Vectors:          500
-Ambient dim:      768
+Vectors:          17
+Ambient dim:      384
 
 PCA Explained Variance:
-  90% at:         42 dims
-  95% at:         87 dims
-  99% at:         210 dims
+  90% at:         11 dims
+  95% at:         13 dims
+  99% at:         14 dims
 
-Participation Ratio: 23.45
-TwoNN dimension:    18.72
+Participation Ratio: 9.69
+TwoNN dimension:    4.32
 
 MRL Truncation Quality (MRR@10):
-    32-dim: 0.6234
-    64-dim: 0.7891
-   128-dim: 0.8945
-   256-dim: 0.9567
-   512-dim: 0.9912
-   768-dim: 1.0000
+    32-dim: 0.7143
+    64-dim: 0.8529
+   128-dim: 0.8824
+   256-dim: 1.0000
+   384-dim: 1.0000
 ```
 
 ---
@@ -454,8 +455,8 @@ The core build pipeline is always needed for MCP server, `query`, and `pack`. Th
 ├── pipeline/              # Multipass: pipeline run outputs
 │   ├── PipelineRun_<id>_<ts>.psv
 │   └── embeddings.json    # Corpus embedding cache
-└── models/                # Cached embedding models
-    └── all-mpnet-base-v2/
+└── models/                # Written by `dockg download-model`
+    └── BAAI/bge-small-en-v1.5/
 ```
 
 All artifacts under `.dockg/` are local and reproducible. Add `.dockg/` to `.gitignore`.
@@ -466,11 +467,11 @@ All artifacts under `.dockg/` are local and reproducible. Add `.dockg/` to `.git
 
 | Context | Model | Dims | Why |
 |---------|-------|------|-----|
-| Core build (`dockg build`) | `all-mpnet-base-v2` | 768 | Strong general-text sentence model |
-| Pipeline embedding (`dockg pipeline embed`) | `nomic-ai/nomic-embed-text-v1` | 768 | Asymmetric retrieval with task prefix; matches diary_kg |
-| Code knowledge graphs (CodeKG) | `BAAI/bge-small-en-v1.5` | 384 | Benchmark winner for code+metadata |
+| Core build (`dockg build`) | `BAAI/bge-small-en-v1.5` | 384 | Won the literary and technical retrieval benchmarks |
+| Pipeline embedding (`dockg pipeline embed`) | `BAAI/bge-small-en-v1.5` | 384 | Same default as the core build |
+| Code knowledge graphs (PyCodeKG) | `BAAI/bge-small-en-v1.5` | 384 | Same model across the KG packages |
 
-The core build and pipeline use different models by design:
-- **Core build** embeds short node descriptions (title + name + text[:1024]) for SIMILAR_TO discovery
+The core build and pipeline share a default model but embed different things:
+- **Core build** embeds each node's title, name and whole text for SIMILAR_TO discovery; a text over 1,024 characters is embedded in overlapping windows whose vectors are pooled into one
 - **Pipeline embed** embeds full document chunks for manifold analysis and MRL evaluation
-- Both produce 768-d vectors but serve different retrieval contexts
+- Both produce 384-d vectors by default, kept in separate files

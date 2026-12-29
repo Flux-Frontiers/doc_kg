@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-28
+
 ### Added
 
 - `HadithChunker`: a hadith collection is chunked one report per chunk, never
@@ -23,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `dockg snapshot save` says when nothing changed and nothing was saved, instead
   of printing a path. The skip comes with kgmodule-utils 0.41.
 - The lock carries kgmodule-utils 0.41.0.
+- The `dockg-action` GitHub action builds with `BAAI/bge-small-en-v1.5` by
+  default, the model every `dockg` command uses, instead of
+  `all-mpnet-base-v2`. An index built by the action with the old default could
+  not be searched by a default `dockg query`.
 
 ### Fixed
 

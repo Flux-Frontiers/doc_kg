@@ -25,6 +25,7 @@ from kg_utils.vector_backend import SqliteVecBackend
 pytest.importorskip("sqlite_vec")
 
 from doc_kg.dockg import DocNode  # noqa: E402
+from doc_kg.embedder_worker import CorpusEmbedder  # noqa: E402
 from doc_kg.index import _META_COLUMNS, SemanticIndex, sqlite_backend  # noqa: E402
 from doc_kg.kg import DocKG  # noqa: E402
 from doc_kg.store import GraphStore
@@ -129,6 +130,34 @@ def test_build_and_search(tmp_path, store):
     # prefilter to chunks only
     chunk_hits = idx.search("rocket", k=4, where="kind = 'chunk'")
     assert chunk_hits and all(h.kind == "chunk" for h in chunk_hits)
+
+
+def test_long_node_builds_through_the_embedding_cache(tmp_path, store, monkeypatch):
+    """The path ``dockg build`` takes: a node over one window is one vector."""
+    fake = _FakeEmbedder()
+    monkeypatch.setattr(CorpusEmbedder, "_embed_sequential", lambda self, t: fake.embed_texts(t))
+    long_text = "filler " * 400 + "and at the very end a whale"
+    store._upsert_nodes(
+        [
+            DocNode(
+                id="chunk:long.md:0000",
+                kind="chunk",
+                name="long chunk",
+                title=None,
+                file_path="long.md",
+                char_start=0,
+                char_end=len(long_text),
+                heading_level=None,
+                text=long_text,
+            )
+        ],
+        quiet=True,
+    )
+    idx = _index(tmp_path)
+    cache = idx.precompute_embeddings(store, tmp_path / "embeddings.json", device="cpu", quiet=True)
+    stats = idx.build_from_cache(store, cache, wipe=True, discover_similar=False, quiet=True)
+    assert stats["indexed_rows"] == 9
+    assert "chunk:long.md:0000" in idx._existing_index_ids()
 
 
 def test_build_writes_the_store_and_nothing_else(tmp_path, store):

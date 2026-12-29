@@ -37,7 +37,7 @@ inputs:
   model:
     description: SentenceTransformer model name used for semantic indexing
     required: false
-    default: "all-mpnet-base-v2"
+    default: "BAAI/bge-small-en-v1.5"
 
   post-comment:
     description: >

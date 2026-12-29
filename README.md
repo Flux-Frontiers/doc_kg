@@ -7,7 +7,7 @@
 
 [![Python](https://img.shields.io/badge/python-3.12%20%7C%203.13-blue.svg)](https://www.python.org/)
 [![License: Elastic-2.0](https://img.shields.io/badge/License-Elastic%202.0-blue.svg)](https://www.elastic.co/licensing/elastic-license)
-[![Version](https://img.shields.io/badge/version-0.34.0-blue.svg)](https://github.com/Flux-Frontiers/doc_kg/releases)
+[![Version](https://img.shields.io/badge/version-0.35.0-blue.svg)](https://github.com/Flux-Frontiers/doc_kg/releases)
 [![CI](https://github.com/Flux-Frontiers/doc_kg/actions/workflows/ci.yml/badge.svg)](https://github.com/Flux-Frontiers/doc_kg/actions/workflows/ci.yml)
 [![Poetry](https://img.shields.io/endpoint?url=https://python-poetry.org/badge/v0.json)](https://python-poetry.org/)
 [![DOI](https://img.shields.io/badge/DOI-10.5281%2Fzenodo.19742773-blue.svg)](https://doi.org/10.5281/zenodo.19742773)
@@ -140,6 +140,7 @@ Each node carries `relevance`; `relevance.semantic` is the similarity of the see
 | **Index a corpus** | `dockg build .` | [docs/CLI.md](docs/CLI.md) |
 | **Search for a topic** | `dockg query "..."` | [docs/CLI.md](docs/CLI.md) |
 | **Build an LLM context pack** | `dockg pack "..."` | [docs/CLI.md](docs/CLI.md) |
+| **Index scripture or hadith collections** | `dockg build .` (detected automatically) | [docs/verse_workflow.md](docs/verse_workflow.md) |
 | **Analyze corpus health** | `dockg analyze .` | [docs/CLI.md](docs/CLI.md) |
 | **Snapshot and diff metrics** | `dockg snapshot save / diff` | [docs/SNAPSHOTS.md](docs/SNAPSHOTS.md) |
 | **Browse the graph interactively** | `dockg viz` (Streamlit) | [docs/INSTALLATION.md](docs/INSTALLATION.md) |
@@ -171,7 +172,7 @@ If you use DocKG in research or a project, please cite it:
 
 **APA**
 
-> Suchanek, E. G. (2026). *DocKG: Hybrid Knowledge Graph for Document Corpora* (Version 0.34.0) [Software]. Flux-Frontiers. https://doi.org/10.5281/zenodo.19742773
+> Suchanek, E. G. (2026). *DocKG: Hybrid Knowledge Graph for Document Corpora* (Version 0.35.0) [Software]. Flux-Frontiers. https://doi.org/10.5281/zenodo.19742773
 
 **BibTeX**
 
@@ -179,7 +180,7 @@ If you use DocKG in research or a project, please cite it:
 @software{suchanek_doc_kg,
   author    = {Suchanek, Eric G.},
   title     = {{DocKG}: Hybrid Knowledge Graph for Document Corpora},
-  version   = {0.34.0},
+  version   = {0.35.0},
   year      = {2026},
   publisher = {Flux-Frontiers},
   url       = {https://github.com/Flux-Frontiers/doc_kg},

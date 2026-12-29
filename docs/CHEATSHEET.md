@@ -437,6 +437,20 @@ Every verse chunk carries structured fields: `content_type`, `book`, `chapter`,
 See [`docs/verse_workflow.md`](verse_workflow.md) for the full workflow with
 infographic-ready diagrams, schema reference, and troubleshooting guide.
 
+### Hadith Collections
+
+Files whose paragraphs open with a bold citation, such as `**Bukhari 12**`, are
+detected automatically and chunked one report per chunk. To force it for every
+file:
+
+```bash
+dockg build --repo /path/to/corpus --chunk-strategy hadith
+```
+
+Each chunk carries `content_type="hadith"`, `book` (the collection) and
+`verse_start` / `verse_end` (the report numbers). See
+[Hadith Collections](verse_workflow.md#hadith-collections).
+
 ---
 
 ## 10. Multipass Analysis Pipeline
@@ -449,7 +463,7 @@ DocKG also includes a diary_kg-style multipass pipeline for deep NLP analysis. T
 # 5-phase analysis: sampling → chunking → classification → memory → output
 dockg pipeline run --repo docs --batch 20
 
-# Multi-process corpus embedding (nomic-embed-text-v1, 768-d)
+# Multi-process corpus embedding (bge-small-en-v1.5, 384-d)
 dockg pipeline embed --repo docs --workers 4
 
 # Manifold analysis (PCA, TwoNN, MRL truncation quality)
@@ -461,7 +475,7 @@ dockg pipeline manifold
 | Aspect | Core Build (`dockg build`) | Pipeline (`dockg pipeline run`) |
 |---|---|---|
 | Purpose | Searchable graph for MCP/CLI | Deep NLP analysis with provenance |
-| Embedding model | `all-mpnet-base-v2` | `nomic-ai/nomic-embed-text-v1` |
+| Embedding model | `BAAI/bge-small-en-v1.5` | `BAAI/bge-small-en-v1.5` |
 | Chunking | Semantic (embedding-based) | Sentence-group (4 sentences) |
 | Topic classification | Supervised only | Hybrid: supervised + unsupervised K-means |
 | Sampling | All files | Diversity sampling (K-means on features) |
@@ -478,13 +492,15 @@ See `docs/ingestion.md` for the full ingestion architecture.
 
 ---
 
-## 11. This Corpus Live Stats
+## 11. This Repo's Own Graph
+
+From the 0.35.0 release snapshot (`.dockg/snapshots/0.35.0.json`); the counts change with the docs.
 
 ```
-Nodes: 1,500   (document: 12 · section: 48 · chunk: 850 · topic: 120 · entity: 200 · keyword: 270)
-Edges: 2,100   (CONTAINS: 900 · NEXT: 450 · SIMILAR_TO: 350 · HAS_TOPIC: 200 · MENTIONS_ENTITY: 150 · HAS_KEYWORD: 50)
+Nodes: 4,545   (document: 44 · section: 637 · chunk: 994 · topic: 671 · entity: 1,125 · keyword: 1,074)
+Edges: 34,256  (CONTAINS: 1,631 · NEXT: 349 · REFERENCES: 25 · SIMILAR_TO: 2,181 · HAS_TOPIC: 1,018 · MENTIONS_ENTITY: 4,351 · HAS_KEYWORD: 3,975 · CO_OCCURS_WITH: 20,726)
 DB:    .dockg/graph.sqlite
-Model: all-mpnet-base-v2 (core build) · nomic-ai/nomic-embed-text-v1 (pipeline)
+Model: BAAI/bge-small-en-v1.5 (core build and pipeline)
 ```
 
-*Rebuild after significant content changes: `dockg build docs`*
+*Rebuild after significant content changes: `dockg build --repo .`*

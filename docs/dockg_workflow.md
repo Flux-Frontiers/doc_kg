@@ -111,7 +111,7 @@ Output: `.dockg/pipeline/PipelineRun_<id>_<timestamp>.psv`
 dockg pipeline embed --repo docs --workers 4
 ```
 
-Multi-process corpus embedding using `nomic-ai/nomic-embed-text-v1` (768-d).
+Multi-process corpus embedding using `BAAI/bge-small-en-v1.5` (384-d).
 Produces a JSON cache at `.dockg/pipeline/embeddings.json`.
 
 ### Manifold Analysis
@@ -124,7 +124,7 @@ Analyze embedding geometry:
 - PCA elbow (90/95/99% explained variance)
 - Participation Ratio (effective dimensionality)
 - TwoNN intrinsic dimensionality
-- MRL truncation quality (MRR@10 at 32/64/128/256/512/768 dims)
+- MRL truncation quality (MRR@10 at 32/64/128/256/384 dims)
 
 ## MCP Server
 
