@@ -71,6 +71,7 @@ and `VerseChunker` is activated automatically.
 | Lines matching `^\d+:\d+\s` | >10% of non-blank lines |
 | Verses per chunk (default) | 5 verses |
 | TOC preamble skipped | Yes (last `##` heading before first verse ref) |
+| Text with no verse numbers (a prologue, an unnumbered section) | Chunked as prose, if 50 characters or longer |
 
 ---
 

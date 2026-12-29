@@ -633,8 +633,10 @@ class VerseChunker:
     2. Use ``_split_by_headings`` to identify book sections (``##`` headings).
     3. Within each book section, collect verses by scanning ``_VERSE_REF``
        anchors and joining soft-wrapped continuation lines.
-    4. Group verses into chunks of *verses_per_chunk*.
-    5. Emit chunk dicts with the standard schema **plus** the extra fields
+    4. Chunk a section's text before its first verse (a prologue, or a whole
+       section with no verse numbers) as prose, with no verse address.
+    5. Group verses into chunks of *verses_per_chunk*.
+    6. Emit chunk dicts with the standard schema **plus** the extra fields
        ``content_type``, ``book``, ``chapter``, ``verse_start``, ``verse_end``.
 
     :param verses_per_chunk: Number of verses to group into each chunk (default: 5).
@@ -642,6 +644,7 @@ class VerseChunker:
     """
 
     VERSE_DETECTION_THRESHOLD = 0.10  # fraction of non-blank lines that must be verse refs
+    MIN_PROSE_CHARS = 50  # shorter unnumbered text is a subtitle, not a chunk
 
     def __init__(
         self,
@@ -702,6 +705,7 @@ class VerseChunker:
             if not section_text.strip():
                 continue
 
+            chunks.extend(self._chunk_unnumbered(section, base_offset=section_base))
             book_chunks = self._chunk_book_section(
                 section_text,
                 book=book,
@@ -735,6 +739,26 @@ class VerseChunker:
         if last_heading_before is not None:
             return last_heading_before.start()
         return first_verse_pos
+
+    def _chunk_unnumbered(self, section: dict, *, base_offset: int) -> list[dict]:
+        """Chunk a section's text before its first verse as prose.
+
+        :param section: Section dict from ``_split_by_headings``.
+        :param base_offset: Character offset of the section text in the source file.
+        :return: List of prose chunk dicts, empty for a subtitle or no text.
+        """
+        first_verse = _VERSE_REF.search(section["text"])
+        prose = section["text"][: first_verse.start()] if first_verse else section["text"]
+        if len(prose.strip()) < self.MIN_PROSE_CHARS:
+            return []
+
+        chunks = SentenceGroupChunker(sentences_per_chunk=self.verses_per_chunk).chunk(prose)
+        for c in chunks:
+            c["section_title"] = section["title"]
+            c["section_level"] = section["level"]
+            c["char_start"] += base_offset
+            c["char_end"] += base_offset
+        return chunks
 
     def _chunk_book_section(
         self,

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `VerseChunker` no longer drops text that has no `chapter:verse` numbers. A
+  prologue before a section's first verse, or a whole section without verse
+  numbers, is now chunked as prose, with no verse address. Before, it was left
+  out of the index without a warning. Text under 50 characters, such as a
+  subtitle, is still skipped, and so is the front matter before the first book.
+
 ## [0.35.0] - 2026-12-28
 
 ### Added
