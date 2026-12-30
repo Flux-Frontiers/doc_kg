@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.35.1] - 2026-12-29
+
 ### Fixed
 
 - `VerseChunker` no longer drops text that has no `chapter:verse` numbers. A
