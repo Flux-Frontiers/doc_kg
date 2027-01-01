@@ -8,10 +8,12 @@ Click subcommand for running a thorough DocKG corpus analysis:
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import click
 
 from doc_kg.cli.group import cli
-from doc_kg.cli.options import repo_option
+from doc_kg.cli.options import repo_option, require_graph
 from doc_kg.dockg_thorough_analysis import main as run_analysis
 
 
@@ -59,6 +61,7 @@ def analyze(
     quiet: bool,
 ) -> None:
     """Run a thorough analysis of a document corpus graph."""
+    require_graph(db or Path(repo) / ".dockg" / "graph.sqlite")
     run_analysis(
         corpus_root=repo,
         db_path=db,

@@ -18,7 +18,7 @@ from pathlib import Path
 import click
 
 from doc_kg.cli.group import cli
-from doc_kg.cli.options import sqlite_option, vectors_path_option
+from doc_kg.cli.options import require_graph, sqlite_option, vectors_path_option
 from doc_kg.dockg_thorough_analysis import DocKGAnalyzer
 from doc_kg.kg import DocKG
 from doc_kg.snapshots import (
@@ -92,6 +92,7 @@ def save_snapshot(
     """
     repo_root = Path(repo).resolve()
     db_path = Path(sqlite) if sqlite else repo_root / ".dockg" / "graph.sqlite"
+    require_graph(db_path)
     snapshots_path = (
         Path(snapshots_dir).resolve() if snapshots_dir else (repo_root / ".dockg" / "snapshots")
     )

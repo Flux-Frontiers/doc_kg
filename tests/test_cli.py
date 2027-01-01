@@ -88,7 +88,7 @@ def test_status_command_missing_db(tmp_path):
         cli, ["status", "--repo", str(tmp_path), "--sqlite", str(tmp_path / "missing.sqlite")]
     )
     assert result.exit_code != 0
-    assert "not found" in result.output.lower() or "not found" in (result.output + "").lower()
+    assert "No graph at" in result.output
 
 
 # ---------------------------------------------------------------------------

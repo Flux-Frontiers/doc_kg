@@ -19,6 +19,7 @@ from doc_kg.cli.group import cli
 from doc_kg.cli.options import (
     model_option,
     repo_option,
+    require_graph,
     sqlite_option,
     vectors_path_option,
 )
@@ -63,6 +64,7 @@ def query(
     """Run a hybrid semantic + graph query and print a ranked result summary."""
     repo_root = Path(repo).resolve()
     db_path = Path(sqlite) if sqlite else repo_root / ".dockg" / "graph.sqlite"
+    require_graph(db_path)
     rels_tuple = tuple(r.strip() for r in rels.split(",") if r.strip())
 
     kg = DocKG(
@@ -147,6 +149,7 @@ def pack(
     """Run a hybrid query and emit text excerpt packs."""
     repo_root = Path(repo).resolve()
     db_path = Path(sqlite) if sqlite else repo_root / ".dockg" / "graph.sqlite"
+    require_graph(db_path)
     rels_tuple = tuple(r.strip() for r in rels.split(",") if r.strip())
 
     kg = DocKG(

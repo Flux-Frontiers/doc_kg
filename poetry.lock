@@ -4555,4 +4555,4 @@ viz = ["pyvis", "streamlit"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<3.14"
-content-hash = "a0f094e5c4854e056a1ddf5f109edba636332d22111350ff581be3a9f10a3ea4"
+content-hash = "4d02b45fd1185a5906e2839369273b5cc99bf0f8c408b09b969dbbb0a0a97e8f"

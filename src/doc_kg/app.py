@@ -19,6 +19,7 @@ import streamlit as st  # type: ignore[import-not-found]
 # Explicit submodule import so `st.components.v1.html` resolves (the submodule
 # isn't auto-imported with `streamlit`); kept for its registration side effect.
 import streamlit.components.v1  # type: ignore[import-not-found]  # noqa: F401
+from kg_utils.store import graph_is_built
 from pyvis.network import Network  # type: ignore[import-not-found]
 
 from doc_kg.kg import DocKG
@@ -87,8 +88,7 @@ def _init_state() -> None:
 
 @st.cache_resource(show_spinner="Opening SQLite store...")
 def _load_store(db_path: str) -> GraphStore | None:
-    p = Path(db_path)
-    if not p.exists():
+    if not graph_is_built(db_path):
         return None
     return GraphStore(db_path)
 

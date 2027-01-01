@@ -416,7 +416,7 @@ export KGRAG_MODEL_DIR=/path/to/shared/models
 
 | Error | Fix |
 |---|---|
-| `no graph at ...` | Run `dockg build <corpus_root>` first |
+| `no graph at ...` (also shown for a graph with no nodes) | Run `dockg build <corpus_root>` first |
 | `no such option: --vectors-path` | Rename it `--vectors` in the MCP config (0.29.0) |
 | `mcp package not found` | `poetry install` — `mcp` is a core dependency, no extra needed |
 | No tools visible in MCP client | Use absolute paths in config; restart the client |
