@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with status 1 and write nothing. Before, several of them created an empty
   `.dockg/graph.sqlite` and reported on it.
   An interrupted build leaves a graph with no nodes.
+- **`DocKG.close()` closes the vector store too.** It closed only the graph
+  database, so a program that opened many stores could run out of open files and
+  stop with `unable to open database file`.
 
 ## [0.35.1] - 2026-12-29
 

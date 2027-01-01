@@ -105,3 +105,14 @@ def test_json_form_leaves_out_the_keys_that_repeat_others(kg):
         for n in result.to_dict()["nodes"]:
             assert not {"module_path", "docstring", "snippet"} & set(n)
             assert n["relevance"]["semantic"] == n["relevance"]["score"]
+
+
+def test_close_releases_the_vector_store(kg):
+    """SQLite keeps the ``-wal`` file while any connection to the store is open."""
+    wal = kg.vectors_path.with_name(kg.vectors_path.name + "-wal")
+    before = [n["id"] for n in kg.query("whale song", k=5).nodes]
+    assert wal.exists()
+    kg.close()
+    assert not wal.exists()
+    kg.close()
+    assert [n["id"] for n in kg.query("whale song", k=5).nodes] == before

@@ -218,6 +218,16 @@ class SemanticIndex:
             self._backend = sqlite_backend(self.vectors_path, dim=self.embedder.dim)
         return self._backend
 
+    def close(self) -> None:
+        """Close the backend's connection, if it has one open.
+
+        The check is by attribute, as in :class:`kg_utils.semantic.SemanticIndex`,
+        so a backend that holds no connection need not implement ``close``.
+        """
+        close = getattr(self._backend, "close", None)
+        if close is not None:
+            close()
+
     # ------------------------------------------------------------------
     # Build
     # ------------------------------------------------------------------
