@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Requires `kgmodule-utils>=0.41.0`, for `graph_is_built()`.
+
+### Fixed
+
+- **A folder that was never built, or a graph with no nodes, is refused.**
+  `query`, `pack`, `status`, `analyze`, `semantic-analyze`, `snapshot save`,
+  `reindex-fts`, `build-index`, `build-embeddings`, `build-index-from-cache` and
+  `build-two-phase`
+  now stop with `No graph at <path>. Build it first with 'dockg build'.`, exit
+  with status 1 and write nothing. Before, several of them created an empty
+  `.dockg/graph.sqlite` and reported on it.
+  An interrupted build leaves a graph with no nodes.
+
 ## [0.35.1] - 2026-12-29
 
 ### Fixed

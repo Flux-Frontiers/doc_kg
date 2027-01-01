@@ -94,7 +94,8 @@ dependencies = [
     # 0.29.0 is the floor now: the MCP server is kg_utils.mcp's ([mcp] brings
     # mcp itself), DocKG.stats() is the fleet stats shape, and LanceDB is gone.
     # 0.37.0: `dockg mcp --write-plugin`, which generates plugin/.
-    "kgmodule-utils[semantic,pdf,mcp]>=0.40.0",
+    # 0.41.0: graph_is_built(), which tells an empty store from a built one.
+    "kgmodule-utils[semantic,pdf,mcp]>=0.41.0",
 ]
 
 [project.optional-dependencies]

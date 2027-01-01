@@ -29,6 +29,7 @@ from doc_kg.cli.group import cli
 from doc_kg.cli.options import (
     model_option,
     repo_option,
+    require_graph,
     sqlite_option,
     vectors_path_option,
 )
@@ -586,6 +587,7 @@ def build_index(
     """Build only the semantic vector index from an existing SQLite graph."""
     repo_root = Path(repo).resolve()
     db_path = Path(sqlite) if sqlite else repo_root / ".dockg" / "graph.sqlite"
+    require_graph(db_path)
     wipe = not update
     kg = DocKG(
         corpus_root=repo_root,
@@ -674,6 +676,7 @@ def build_embeddings(
     """Build only the embedding cache JSON from an existing SQLite graph."""
     repo_root = Path(repo).resolve()
     db_path = Path(sqlite) if sqlite else repo_root / ".dockg" / "graph.sqlite"
+    require_graph(db_path)
     kg = DocKG(
         corpus_root=repo_root,
         db_path=db_path,
@@ -738,6 +741,7 @@ def build_index_from_cache(
     """Build the vector index from an embedding cache JSON (no model inference)."""
     repo_root = Path(repo).resolve()
     db_path = Path(sqlite) if sqlite else repo_root / ".dockg" / "graph.sqlite"
+    require_graph(db_path)
     cache = Path(cache_path) if cache_path else db_path.parent / "embeddings.json"
     wipe = not update
 
@@ -843,6 +847,7 @@ def build_two_phase(
     """Run the stable two-phase pipeline: cache embeddings, then index from cache."""
     repo_root = Path(repo).resolve()
     db_path = Path(sqlite) if sqlite else repo_root / ".dockg" / "graph.sqlite"
+    require_graph(db_path)
     cache = Path(cache_path) if cache_path else db_path.parent / "embeddings.jsonl"
     wipe = not update
 
@@ -909,8 +914,7 @@ def reindex_fts(repo: str, sqlite: str) -> None:
 
     repo_root = Path(repo).resolve()
     db_path = Path(sqlite) if sqlite else repo_root / ".dockg" / "graph.sqlite"
-    if not db_path.exists():
-        raise click.ClickException(f"No graph store at {db_path}")
+    require_graph(db_path)
 
     _console.print(Rule(f"DocKG reindex-fts — {repo_root.name}", style="bold blue"))
     _console.print(f"  graph store : {db_path}")

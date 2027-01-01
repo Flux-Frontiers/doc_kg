@@ -18,7 +18,7 @@ from rich.rule import Rule
 from rich.table import Table
 
 from doc_kg.cli.group import cli
-from doc_kg.cli.options import repo_option, sqlite_option
+from doc_kg.cli.options import repo_option, require_graph, sqlite_option
 from doc_kg.store import GraphStore
 
 _console = Console()
@@ -42,10 +42,7 @@ def status(repo: str, sqlite: str) -> None:
     """Show live node/edge counts and builder metadata for the graph store."""
     repo_root = Path(repo).resolve()
     db_path = Path(sqlite) if sqlite else repo_root / ".dockg" / "graph.sqlite"
-
-    if not db_path.exists():
-        _console.print(f"[red]Graph store not found:[/red] {db_path}")
-        raise SystemExit(1)
+    require_graph(db_path)
 
     db_size_mb = round(db_path.stat().st_size / 1_048_576, 2)
     meta = _read_kgrag_meta(db_path)

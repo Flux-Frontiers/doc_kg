@@ -8,10 +8,12 @@ Click subcommand for semantic DocKG corpus analysis:
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import click
 
 from doc_kg.cli.group import cli
-from doc_kg.cli.options import repo_option
+from doc_kg.cli.options import repo_option, require_graph
 from doc_kg.dockg_semantic_analysis import main as run_semantic_analysis
 
 
@@ -59,6 +61,7 @@ def semantic_analyze(
     quiet: bool,
 ) -> None:
     """Semantic analysis: topics, themes, entities, language measures, document signatures."""
+    require_graph(db or Path(repo) / ".dockg" / "graph.sqlite")
     run_semantic_analysis(
         corpus_root=repo,
         db_path=db,
