@@ -1513,9 +1513,11 @@ class DocKG:
         return {"node": node, "edges": edges, "nodes": nodes}
 
     def close(self) -> None:
-        """Close the underlying SQLite connection."""
+        """Close the graph and vector databases. A later call reopens them."""
         if self._store is not None:
             self._store.close()
+        if self._index is not None:
+            self._index.close()
 
     def __enter__(self) -> DocKG:
         return self
