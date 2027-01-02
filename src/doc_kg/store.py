@@ -576,11 +576,13 @@ class GraphStore:
         self.con.execute("DROP TABLE IF EXISTS _tmp_ids;")
         self.con.execute("CREATE TEMP TABLE _tmp_ids (id TEXT PRIMARY KEY);")
         self.con.executemany("INSERT INTO _tmp_ids (id) VALUES (?)", [(i,) for i in node_ids])
+        # CROSS JOIN makes SQLite start from the given nodes, not from every edge.
         rows = self.con.execute("""
             SELECT e.src, e.rel, e.dst, e.evidence
-            FROM edges e
-            JOIN _tmp_ids s ON s.id = e.src
-            JOIN _tmp_ids d ON d.id = e.dst
+            FROM _tmp_ids s
+            CROSS JOIN edges e ON e.src = s.id
+            CROSS JOIN _tmp_ids d ON d.id = e.dst
+            ORDER BY e.src, e.rel, e.dst
             """).fetchall()
         return [{"src": r[0], "rel": r[1], "dst": r[2], "evidence": r[3]} for r in rows]
 
@@ -713,17 +715,18 @@ class GraphStore:
             )
 
             # Two index-friendly JOIN scans (no OR) unified with UNION ALL.
-            # Uses composite indexes idx_edges_src_rel and idx_edges_dst_rel.
+            # CROSS JOIN makes SQLite start from the frontier; left to choose,
+            # it reads every edge of the given relations.
             rows = self.con.execute(
                 f"""
                 SELECT f.ord, f.via_seed, e.src, e.dst
                 FROM _tmp_frontier f
-                JOIN edges e ON e.src = f.id
+                CROSS JOIN edges e ON e.src = f.id
                 WHERE e.rel IN ({rel_ph})
                 UNION ALL
                 SELECT f.ord, f.via_seed, e.src, e.dst
                 FROM _tmp_frontier f
-                JOIN edges e ON e.dst = f.id
+                CROSS JOIN edges e ON e.dst = f.id
                 WHERE e.rel IN ({rel_ph})
                 ORDER BY 1, 3, 4
                 """,
