@@ -184,3 +184,13 @@ def test_neighbor_lookups_start_from_the_given_nodes(tmp_path):
         plan = [row[3] for row in store.con.execute(f"EXPLAIN QUERY PLAN {sql}")]
         edges = [step for step in plan if " e " in step]
         assert edges and all("src=?" in s or "dst=?" in s for s in edges), plan
+
+
+def test_edges_within_returns_edges_in_a_fixed_order(tmp_path):
+    """A set's order changes from run to run; the result must not."""
+    store = GraphStore(tmp_path / "line.sqlite")
+    ids = [f"n{i}" for i in range(30)]
+    edges = [DocEdge(src=a, rel="NEXT", dst=b) for a, b in zip(ids, ids[1:])]
+    store.write([_node(n) for n in ids], edges, wipe=True)
+    srcs = [e["src"] for e in store.edges_within(set(ids))]
+    assert srcs == sorted(srcs)

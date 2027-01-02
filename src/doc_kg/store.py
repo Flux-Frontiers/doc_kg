@@ -582,6 +582,7 @@ class GraphStore:
             FROM _tmp_ids s
             CROSS JOIN edges e ON e.src = s.id
             CROSS JOIN _tmp_ids d ON d.id = e.dst
+            ORDER BY e.src, e.rel, e.dst
             """).fetchall()
         return [{"src": r[0], "rel": r[1], "dst": r[2], "evidence": r[3]} for r in rows]
 
