@@ -26,6 +26,7 @@ from importlib.metadata import version as _pkg_version
 from pathlib import Path
 from typing import Any
 
+from kg_utils.retrieval import matches_first
 from kg_utils.stats import kg_stats, stats_from_store
 from kg_utils.validation import (
     MAX_HOP,
@@ -1162,9 +1163,9 @@ class DocKG:
             }
             n["module_path"] = n.get("file_path")
             n["docstring"] = (n.get("text") or n.get("title") or "")[:_DOCSTRING_CHARS]
-            n["_rank_key"] = (
-                base_dist,
+            n["_rank_key"] = matches_first(
                 prov.best_hop,
+                base_dist,
                 -(semantic_boost + short_boost),
                 kind_pri,
                 n["id"],
@@ -1284,9 +1285,9 @@ class DocKG:
             }
             n["module_path"] = n.get("file_path")
             n["docstring"] = (n.get("text") or n.get("title") or "")[:_DOCSTRING_CHARS]
-            n["_rank_key"] = (
-                base_dist,
+            n["_rank_key"] = matches_first(
                 prov.best_hop,
+                base_dist,
                 -semantic_boost,
                 kind_pri,
                 n["id"],

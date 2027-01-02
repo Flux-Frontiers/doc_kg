@@ -116,3 +116,11 @@ def test_close_releases_the_vector_store(kg):
     assert not wal.exists()
     kg.close()
     assert [n["id"] for n in kg.query("whale song", k=5).nodes] == before
+
+
+def test_query_and_pack_list_every_match_before_any_neighbor(kg):
+    for search in (kg.query, kg.pack):
+        matches = {n["id"] for n in search("whale song", k=6, hop=0).nodes}
+        nodes = [n["id"] for n in search("whale song", k=6, hop=1, max_nodes=25).nodes]
+        assert len(nodes) > len(matches)
+        assert set(nodes[: len(matches)]) == matches

@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Requires `kgmodule-utils>=0.41.0`, for `graph_is_built()`.
+- **`query` and `pack` list every direct match before any neighbor.** A match's
+  topics, entities, keywords and sections used to come before the next match and
+  could fill the whole result. In a small test on the Gutenberg library, 55 of 60
+  passages are found in the top 10, from 10. Needs the `matches_first()` of the
+  next kgmodule-utils release.
 
 ### Fixed
 
@@ -21,6 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with status 1 and write nothing. Before, several of them created an empty
   `.dockg/graph.sqlite` and reported on it.
   An interrupted build leaves a graph with no nodes.
+- **Searches are faster on a large graph.** SQLite read every edge to find a
+  match's neighbors, several seconds per search with 4 million edges. It now
+  starts from the matches. Results are the same, and no rebuild is needed.
 - **`DocKG.close()` closes the vector store too.** It closed only the graph
   database, so a program that opened many stores could run out of open files and
   stop with `unable to open database file`.

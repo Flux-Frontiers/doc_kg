@@ -168,3 +168,19 @@ def test_query_and_pack_credit_the_seed_with_the_lowest_dist(tmp_path, monkeypat
             assert nodes[middle]["relevance"]["dist"] == 0.1
     finally:
         kg.close()
+
+
+def test_neighbor_lookups_start_from_the_given_nodes(tmp_path):
+    """Starting from the edge table reads all of it: seconds on a large library."""
+    store = _fan_in(tmp_path)
+    asked: list[str] = []
+    store.con.set_trace_callback(asked.append)
+    ids = list(store.expand(["a"], hop=1))
+    store.edges_within(set(ids))
+    store.con.set_trace_callback(None)
+    joins = [sql for sql in asked if "JOIN" in sql]
+    assert len(joins) == 2
+    for sql in joins:
+        plan = [row[3] for row in store.con.execute(f"EXPLAIN QUERY PLAN {sql}")]
+        edges = [step for step in plan if " e " in step]
+        assert edges and all("src=?" in s or "dst=?" in s for s in edges), plan
