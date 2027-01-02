@@ -7,14 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.36.0] - 2027-01-01
+
 ### Changed
 
-- Requires `kgmodule-utils>=0.41.0`, for `graph_is_built()`.
+- Requires `kgmodule-utils>=0.42.0`, for `graph_is_built()` and `matches_first()`.
 - **`query` and `pack` list every direct match before any neighbor.** A match's
   topics, entities, keywords and sections used to come before the next match and
   could fill the whole result. In a small test on the Gutenberg library, 55 of 60
-  passages are found in the top 10, from 10. Needs the `matches_first()` of the
-  next kgmodule-utils release.
+  passages are found in the top 10, from 10.
 
 ### Fixed
 
